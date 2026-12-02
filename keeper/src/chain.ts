@@ -39,7 +39,7 @@ export type ArenaFile = {
   createdAt: string;
 };
 
-export const NETWORK = (process.env.SWARM_NETWORK ?? "devnet") as Network;
+export const NETWORK = (process.env.SWARM_NETWORK || "devnet") as Network;
 export const arenaFilePath = (network: Network = NETWORK) => path.join(ROOT, `arena.${network}.json`);
 
 export const DEFAULTS: Record<Network, { base: string; er: string; validator: string }> = {
@@ -62,7 +62,7 @@ export function loadArenaFile(network: Network = NETWORK): ArenaFile {
 
 /** A key from an env var holding a JSON byte array, or from a file. */
 export function loadKey(envVar: string, file: string): Keypair {
-  const raw = process.env[envVar] ?? fs.readFileSync(file.replace(/^~/, os.homedir()), "utf8");
+  const raw = process.env[envVar] || fs.readFileSync(file.replace(/^~/, os.homedir()), "utf8");
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw)));
 }
 

@@ -40,7 +40,7 @@ async function main() {
   const admin: Keypair | null =
     NETWORK === "devnet" && (process.env.SWARM_ADMIN_KEY || fs.existsSync(adminPath)) ? loadKey("SWARM_ADMIN_KEY", adminPath) : null;
 
-  const { base, er, program, erProgram } = clients(process.env.SWARM_BASE_RPC ?? file.base, process.env.SWARM_ER_RPC ?? file.er, keeper);
+  const { base, er, program, erProgram } = clients(process.env.SWARM_BASE_RPC || file.base, process.env.SWARM_ER_RPC || file.er, keeper);
   const arena = new PublicKey(file.arena);
   const ledger = new PublicKey(file.ledger);
   const feed = new PublicKey(file.feed);
@@ -61,14 +61,14 @@ async function main() {
   const crank = new Crank(er, erProgram, keeper, arena, ledger, feed, roundSecs, lockSecs, snap, log);
   const vol = new Vol(er, erProgram, keeper, arena, ledger, snap);
 
-  const botCount = NETWORK === "devnet" ? Number(process.env.SWARM_BOTS ?? 4) : 0;
+  const botCount = NETWORK === "devnet" ? Number(process.env.SWARM_BOTS || 4) : 0;
   let bots: Bots | null = null;
   if (botCount > 0 && admin) {
     bots = new Bots(base, er, program, erProgram, admin, arena, ledger, new PublicKey(file.mint), new PublicKey(file.vault), feed, new PublicKey(file.validator), roundSecs, lockSecs, snap, log);
     await bots.start(botCount).catch((e) => log("bots", String(e).slice(0, 200)));
   }
 
-  serve(Number(process.env.PORT ?? 8787), {
+  serve(Number(process.env.PORT || 8787), {
     arenaFile: file,
     base,
     er,

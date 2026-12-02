@@ -27,7 +27,7 @@ const TYPES: Record<string, string> = {
   ".map": "application/json",
   ".woff2": "font/woff2",
 };
-const JOINS_PER_HOUR = Number(process.env.SWARM_JOINS_PER_HOUR ?? 60);
+const JOINS_PER_HOUR = Number(process.env.SWARM_JOINS_PER_HOUR || 60);
 const JOINS_PER_IP_HOUR = 3;
 
 export type ApiDeps = {
