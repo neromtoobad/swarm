@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SWARM stats</title>
+<meta name="description" content="Live numbers from the SWARM arena on Solana: gates, stakes, payouts and recent rounds, read from the program's own ledger." />
+<link rel="icon" href="/logo.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+<style>
+  .page { max-width: 1040px; margin: 0 auto; padding: 0 20px 48px; }
+  .page h1 { font: 400 36px/1.1 "Lilita One", sans-serif; margin: 8px 0 4px; }
+  .lede { color: var(--muted); font-weight: 600; margin: 0 0 24px; max-width: 640px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .card { background: var(--raised); border: 2px solid var(--line); border-radius: 16px; padding: 16px; }
+  .card small { display: block; font: 700 12px Nunito; color: var(--muted); }
+  .card b { font: 500 26px "DM Mono", monospace; font-variant-numeric: tabular-nums; }
+  .card.honey { background: var(--honey-lt); border-color: var(--honey-deep); }
+  .two { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+  h2 { font: 400 20px "Lilita One", sans-serif; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font: 700 12px Nunito; color: var(--muted); padding: 6px 8px; border-bottom: 2px solid var(--line); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+  td.n, th.n { text-align: right; font-family: "DM Mono", monospace; }
+  .pill { font: 700 11px Nunito; border-radius: 6px; padding: 1px 6px; background: var(--line); color: var(--muted); }
+  .pill.void { background: #f7d9d6; color: var(--lose); }
+  .pill.bot { background: var(--honey-lt); color: var(--honey-ink); }
+  .proof { margin-top: 24px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+  .proof code { font: 400 12px "DM Mono", monospace; color: var(--ink); word-break: break-all; }
+  @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/" aria-label="SWARM home"><img src="/logo.svg" width="28" height="28" alt="" />SWARM</a>
+  <span class="tag" id="net">devnet</span>
+  <nav><a class="btn" href="/">Play</a></nav>
+</header>
+<div class="page">
+  <h1>Arena stats</h1>
+  <p class="lede">Read live from the program's ledger on the MagicBlock rollup. Totals are counted on-chain by the program as rounds settle, not by this website.</p>
+  <div class="grid">
+    <div class="card"><small>Gates placed</small><b id="gates">–</b></div>
+    <div class="card"><small>Staked</small><b id="staked">–</b></div>
+    <div class="card"><small>Paid to players</small><b id="paid">–</b></div>
+    <div class="card honey"><small>Jackpot</small><b id="jackpot">–</b></div>
+    <div class="card"><small>Rounds settled</small><b id="rounds">–</b></div>
+    <div class="card"><small>Rounds voided</small><b id="voided">–</b></div>
+    <div class="card"><small>Biggest single win</small><b id="biggest">–</b></div>
+    <div class="card"><small>Players</small><b id="players">–</b></div>
+  </div>
+  <div class="two">
+    <section class="card">
+      <h2>Recent rounds</h2>
+      <table><thead><tr><th>Round</th><th class="n">Pot</th><th class="n">Gates</th><th class="n">Threaded</th><th class="n">Paid pool</th><th class="n">SOL at end</th></tr></thead><tbody id="recent"></tbody></table>
+      <p class="note" id="recentNote" style="color:var(--muted);font-size:12px;margin:8px 0 0">Rounds this keeper has settled since it started.</p>
+    </section>
+    <section class="card">
+      <h2>Top winners</h2>
+      <table><thead><tr><th>Player</th><th class="n">Gates</th><th class="n">Threaded</th><th class="n">Won</th></tr></thead><tbody id="leaders"></tbody></table>
+    </section>
+  </div>
+  <div class="proof" id="proof"></div>
+</div>
+<script type="module" src="/js/stats.js"></script>
+</body>
+</html>
