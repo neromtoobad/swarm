@@ -34,6 +34,8 @@ export class Crank {
   readonly history: RoundSummary[] = [];
   lastRecordAt = 0;
   errors = 0;
+  /** Called with each confirmed pay transaction and the players it paid (read just before). */
+  onPaid: ((sig: string, r: Round, players: Snapshot["players"]) => Promise<void>) | null = null;
 
   constructor(
     private er: Connection,
@@ -122,7 +124,10 @@ export class Crank {
           .accountsPartial({ signer: this.keeper.publicKey, arena: this.arena, ledger: this.ledger, round: r.key })
           .remainingAccounts(batch.map((p) => ({ pubkey: p.key, isSigner: false, isWritable: true })))
           .instruction();
-        await send(this.er, new anchor.web3.Transaction().add(ix), this.keeper);
+        const sig = await send(this.er, new anchor.web3.Transaction().add(ix), this.keeper);
+        if (step === "pay" && batch.length && this.onPaid) {
+          this.onPaid(sig, r, batch).catch((e) => this.log("win cards", String(e).slice(0, 160)));
+        }
       }
       this.log(`round ${r.roundId} ${step}: ${players.length} players`);
     });

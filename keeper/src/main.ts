@@ -16,6 +16,7 @@ import { clients, loadArenaFile, loadKey, NETWORK, PROGRAM_ID, sleep } from "./c
 import { Crank } from "./crank.js";
 import { Snapshot } from "./snapshot.js";
 import { Vol } from "./vol.js";
+import { Wins } from "./wins.js";
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -63,6 +64,8 @@ async function main() {
   if (webOnly) log("web-only mode: serving the app and reading state; not cranking, posting volatility or running bots");
 
   const crank = new Crank(er, erProgram, keeper, arena, ledger, feed, roundSecs, lockSecs, snap, log);
+  const wins = new Wins(keeper.secretKey, er, erProgram as unknown as anchor.Program, log);
+  crank.onPaid = (sig, r, players) => wins.fromPay(sig, r, players);
   const vol = new Vol(er, erProgram, keeper, arena, ledger, snap);
 
   const botCount = NETWORK === "devnet" && !webOnly ? Number(process.env.SWARM_BOTS || 4) : 0;
@@ -81,6 +84,7 @@ async function main() {
     keeper,
     snap,
     crank,
+    wins,
     vol,
     botKeys: () => bots?.keys() ?? new Set(),
     roundSecs,

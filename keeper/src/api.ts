@@ -14,6 +14,7 @@ import { checkReturnedJoin, DEVNET_FAUCET_LAMPORTS, DEVNET_FAUCET_TOKENS, joinTx
 import * as pricing from "./pricing.js";
 import type { Snapshot } from "./snapshot.js";
 import type { Vol } from "./vol.js";
+import type { Wins } from "./wins.js";
 
 const WEB = path.join(ROOT, "web");
 const TYPES: Record<string, string> = {
@@ -39,6 +40,7 @@ export type ApiDeps = {
   keeper: Keypair;
   snap: Snapshot;
   crank: Crank;
+  wins: Wins;
   vol: Vol;
   botKeys: () => Set<string>;
   roundSecs: number;
@@ -234,6 +236,11 @@ export function serve(port: number, d: ApiDeps): http.Server {
         const body = await readJson(req);
         const user = new PublicKey(body.user);
         return json(res, 200, body.signed ? await finishJoin(user, body.signed) : await startJoin(user, ip));
+      }
+      if (url.pathname === "/api/wins") {
+        // a player's recent paid wins, each with a sealed card id for sharing
+        const me = new PublicKey(url.searchParams.get("player") ?? "").toBase58();
+        return json(res, 200, { wins: d.wins.forUser(me) });
       }
       if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "no such endpoint" });
       return file(res, url.pathname);
