@@ -1,0 +1,78 @@
+{
+  "at": "2026-12-02T08:24:28.720Z",
+  "keeper": "https://keeper-production-5d1aa693.up.railway.app",
+  "program": "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU",
+  "arena": "CmUpgDpCgYYHJtx2HNu5ahQHLGpvF8FFdSrTcvvLjHN3",
+  "results": [
+    {
+      "claim": "Program is deployed on Solana devnet",
+      "pass": true,
+      "detail": "https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet"
+    },
+    {
+      "claim": "Arena account is owned by the program",
+      "pass": true,
+      "detail": "https://explorer.solana.com/address/CmUpgDpCgYYHJtx2HNu5ahQHLGpvF8FFdSrTcvvLjHN3?cluster=devnet"
+    },
+    {
+      "claim": "Ledger and the 5 round accounts are delegated to the MagicBlock rollup",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "claim": "SOL/USD oracle price updates on the rollup within 5 s",
+      "pass": true,
+      "detail": "now $73.0898"
+    },
+    {
+      "claim": "Vault covers the jackpot + fees + all unclaimed winnings",
+      "pass": true,
+      "detail": "vault 292.768024 ≥ owed 278.268024"
+    },
+    {
+      "claim": "Rake is within the program's 10% cap",
+      "pass": true,
+      "detail": "rake 5%, fee 2%"
+    },
+    {
+      "claim": "Rounds have been played and paid on chain",
+      "pass": true,
+      "detail": "633 rounds, 3827.084972 paid, 17 voided, 11 players"
+    },
+    {
+      "claim": "Keeper is live and recorded a price in the last 3 s",
+      "pass": true,
+      "detail": "https://keeper-production-5d1aa693.up.railway.app/api/health"
+    },
+    {
+      "claim": "Recent rollup transaction: Record",
+      "pass": true,
+      "detail": "https://explorer.solana.com/tx/sXrTq7WmggkpxXBqhLsBpXFd9ZUbwWmYDQVuqgcYzoq7sWkbceDWABJMTUqCv2CvWZ2uUhRhxexwCyx1HdajmSG?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app"
+    },
+    {
+      "claim": "Recent rollup transaction: PlaceGate",
+      "pass": true,
+      "detail": "https://explorer.solana.com/tx/54eMEQQTyuVNYvGVtiWoVwhibtjGNzr6p6DgQcxsk2tRzuB4mZjtg3ps4ZfA1W9isMVZQKRCYKHKjSHvyEHUcXwd?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app"
+    },
+    {
+      "claim": "Recent rollup transaction: Score",
+      "pass": true,
+      "detail": "https://explorer.solana.com/tx/2QFRw9SMZ4SuH2xTMxtedYBWPjNuxfpE5XPqofSbSN5ZeKsUF299W4SWH2iRhNav7iptpkhddeGD4fJ7Ds5itT9D?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app"
+    },
+    {
+      "claim": "Recent rollup transaction: Pay",
+      "pass": true,
+      "detail": "https://explorer.solana.com/tx/5nttV15taHJVvxAffR5sm4s6aecpzB6aMaDz7MwCqkPEUyMBrfHi3fVwLQ436tfAxwKn3gXD4buYNw9QaZpK3o22?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app"
+    },
+    {
+      "claim": "Recent rollup transaction: Claim",
+      "pass": true,
+      "detail": "https://explorer.solana.com/tx/5itevGCsrVsB2CTSKf6z9VpKAQHvcft2LHNtSt1XHmURKyMw1EGDttEwCMiSWFkUJ5cZoCkJcBijKvqikgafRBf7?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app"
+    },
+    {
+      "claim": "Recent rollup transaction: PostVol",
+      "pass": true,
+      "detail": "https://explorer.solana.com/tx/Y1hKEi8uSnTN4uUip24rpR5Lo6KmPY3FXmYNwQ3KYMqanYtewic9QqmDVVFqxU43scz55kBJw6jTqTehEvVdHXy?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app"
+    }
+  ]
+}
