@@ -1,0 +1,390 @@
+// SWARM play page: wires the board to the player's wallet and the rollup.
+import "./shim.js";
+import { Keypair, LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
+import { Board, type Draft } from "./board.js";
+import { api, Chain, type Config, type State } from "./net.js";
+import {
+  connectWallet, dropSession, guest, lastWallet, loadSession, onWalletsChange, rememberGuest, saveSession, walletsAvailable,
+  type Player, type Session,
+} from "./wallet.js";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const usd = (n: number) => `$${(n / 1e6).toFixed(2)}`;
+const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
+
+let cfg: Config;
+let chain: Chain;
+let board: Board;
+let player: Player | null = null;
+let session: Session | null = null;
+let joined = false;
+let stake = 1_000_000;
+let state: State | null = null;
+let lastWon = -1;
+let balanceOnRollup = 0;
+
+// ---- feedback -------------------------------------------------------------------
+
+let toastTimer = 0;
+function toast(text: string, kind: "" | "quiet" | "bad" = "") {
+  const t = $("toast");
+  t.textContent = text;
+  t.className = `show ${kind}`;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (t.className = kind), kind === "bad" ? 4200 : 2400);
+}
+
+let hintTimer = 0;
+function hint(text: string) {
+  $("hint").textContent = text;
+  clearTimeout(hintTimer);
+  hintTimer = window.setTimeout(() => restingHint(), 3500);
+}
+
+function restingHint() {
+  const h = $("hint");
+  if (!player) h.innerHTML = "<b>Press Connect</b> to play. The board is live: SOL's price from the MagicBlock rollup";
+  else if (!joined) h.innerHTML = "<b>Join</b> to get your stake onto the rollup";
+  else h.innerHTML = "Press ahead of the price inside an <b>open</b> round, drag to size the gap, let go to place";
+}
+
+// ---- sheet ----------------------------------------------------------------------
+
+const sheet = () => $<HTMLDialogElement>("sheet");
+function openSheet(html: string, wire: (root: HTMLElement) => void = () => undefined) {
+  const body = $("sheetBody");
+  body.innerHTML = `<button class="close" value="close" aria-label="Close">×</button>${html}`;
+  wire(body);
+  if (!sheet().open) sheet().showModal();
+}
+const closeSheet = () => sheet().open && sheet().close();
+
+function showHow() {
+  openSheet(`
+    <h2>Thread the price</h2>
+    <p>Every 20 seconds a new round of SOL's price plays out on a MagicBlock rollup. You bet on where it will be, against everyone else.</p>
+    <ol>
+      <li><b>Drop a gate</b> on a second of an open round, at a price. Drag to size its gap.</li>
+      <li>When the price gets to that second, it <b>threads</b> your gate if it's inside the gap.</li>
+      <li>Threaded gates <b>split the round's pot</b>. Tighter gaps take bigger shares. Gates under a 10% chance are <b>queens</b> and also split half the jackpot.</li>
+    </ol>
+    <p class="note">No house: players' stakes are the prize, minus 5% (2% fee, 3% to the jackpot). Rounds lock 5 s before they start. Pulling a gate out before lock returns 90%. Every 5th round is a honey rush with a bigger jackpot drip.</p>
+    <div class="row"><button class="btn" value="ok">Got it</button></div>`);
+}
+
+function showConnect() {
+  const wallets = walletsAvailable();
+  const devnet = cfg.network === "devnet";
+  openSheet(
+    `<h2>${devnet ? "Play on devnet" : "Connect a wallet"}</h2>
+    ${devnet ? `<p>Test tokens only, nothing real at stake. The guest wallet lives in this browser and needs nothing installed.</p>` : ""}
+    <div class="list">
+      ${devnet ? `<button class="btn" data-guest type="button">Play as guest</button>` : ""}
+      ${wallets.map((w, i) => `<button class="btn ghost" data-wallet="${i}" type="button"><img src="${w.icon}" alt="" />${w.name}</button>`).join("")}
+      ${wallets.length ? "" : `<p class="note">No browser wallet found. Phantom, Solflare and Backpack all work${devnet ? " (switch them to devnet)" : ""}.</p>`}
+    </div>`,
+    (root) => {
+      root.querySelector("[data-guest]")?.addEventListener("click", () => {
+        rememberGuest();
+        void useplayer(guest());
+      });
+      root.querySelectorAll<HTMLButtonElement>("[data-wallet]").forEach((b) =>
+        b.addEventListener("click", async () => {
+          try {
+            b.disabled = true;
+            await useplayer(await connectWallet(wallets[Number(b.dataset.wallet)], cfg.network));
+          } catch (e) {
+            toast(errText(e), "bad");
+          } finally {
+            b.disabled = false;
+          }
+        }),
+      );
+    },
+  );
+}
+
+function showAccount() {
+  if (!player) return showConnect();
+  const p = player;
+  const fast = p.kind === "guest" ? "Guest wallets sign on their own: no popups." : session ? `Fast play is on until ${new Date(session.validUntil * 1000).toLocaleTimeString()}.` : "Fast play is off: your wallet asks before each gate.";
+  openSheet(
+    `<h2>${p.name}</h2>
+    <p class="mono">${p.pubkey.toBase58()}</p>
+    <p>${fast}</p>
+    <div class="list">
+      ${!joined ? `<button class="btn" data-join type="button">Join${cfg.faucet ? " with 100 test USDC" : ""}</button>` : ""}
+      ${joined && p.kind === "wallet" && !session ? `<button class="btn" data-fast type="button">Turn on fast play</button>` : ""}
+      ${joined && session ? `<button class="btn quiet" data-slow type="button">Turn off fast play</button>` : ""}
+      <a class="btn quiet" href="/stats">Stats and your record</a>
+      <button class="btn quiet" data-out type="button">Disconnect</button>
+    </div>
+    ${p.kind === "guest" ? `<p class="note">This guest key is stored in this browser only. Clearing site data loses it, along with its test tokens.</p>` : ""}`,
+    (root) => {
+      root.querySelector("[data-join]")?.addEventListener("click", () => void join());
+      root.querySelector("[data-fast]")?.addEventListener("click", () => void enableFastPlay());
+      root.querySelector("[data-slow]")?.addEventListener("click", () => {
+        dropSession(p.pubkey);
+        session = null;
+        closeSheet();
+        toast("Fast play off", "quiet");
+      });
+      root.querySelector("[data-out]")?.addEventListener("click", () => {
+        p.disconnect();
+        player = null;
+        session = null;
+        joined = false;
+        board.me = null;
+        board.canPlay = false;
+        closeSheet();
+        render();
+      });
+    },
+  );
+}
+
+// ---- wallet flow ----------------------------------------------------------------
+
+async function useplayer(p: Player) {
+  player = p;
+  board.me = p.pubkey.toBase58();
+  session = p.kind === "wallet" ? loadSession(p.pubkey) : null;
+  joined = !!(await chain.base.getAccountInfo(chain.player(p.pubkey)));
+  board.canPlay = joined;
+  render();
+  if (!joined) await join();
+  else closeSheet();
+}
+
+async function join() {
+  if (!player) return;
+  if (!cfg.faucet) {
+    openSheet(`<h2>Joining on mainnet</h2><p>Mainnet joining isn't open yet. SWARM runs on devnet during the hackathon.</p>`);
+    return;
+  }
+  openSheet(`<h2>Joining…</h2><p>One transaction makes your player account, gives you 100 test USDC and a little devnet SOL, and moves the tokens onto the rollup.</p>`);
+  try {
+    const start = await api.startJoin(player.pubkey);
+    if (!start.joined && start.tx) {
+      const signed = await player.sign(Transaction.from(Buffer.from(start.tx, "base64")));
+      await api.finishJoin(player.pubkey, signed.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"));
+    }
+    joined = true;
+    board.canPlay = true;
+    closeSheet();
+    toast("You're in. Drop your first gate");
+    if (player.kind === "wallet") setTimeout(() => offerFastPlay(), 600);
+  } catch (e) {
+    openSheet(`<h2>Couldn't join</h2><p>${errText(e)}</p><div class="row"><button class="btn" type="button" data-retry>Try again</button></div>`, (root) =>
+      root.querySelector("[data-retry]")?.addEventListener("click", () => void join()),
+    );
+  }
+  render();
+}
+
+function offerFastPlay() {
+  openSheet(
+    `<h2>Turn on fast play?</h2>
+    <p>A session key in this browser places gates for you for 12 hours, so your wallet doesn't pop up for each one. It can only place and pull gates and collect winnings in SWARM, never send your tokens anywhere else.</p>
+    <p class="note">Two signatures: one creates the session (with 0.01 SOL for its fees), one lets the arena take stakes from your rollup balance.</p>
+    <div class="row"><button class="btn" type="button" data-fast>Turn on</button><button class="btn quiet" value="no">Not now</button></div>`,
+    (root) => root.querySelector("[data-fast]")?.addEventListener("click", () => void enableFastPlay()),
+  );
+}
+
+async function enableFastPlay() {
+  if (!player || player.kind !== "wallet") return;
+  const p = player;
+  const signer = Keypair.generate();
+  const validUntil = Math.floor(Date.now() / 1000) + 12 * 3600;
+  try {
+    openSheet(`<h2>Fast play</h2><p>Approve the session in your wallet…</p>`);
+    let tx = await chain.fresh(chain.base, p.pubkey, [chain.createSessionIx(p.pubkey, signer.publicKey, validUntil, 0.01 * LAMPORTS_PER_SOL)]);
+    tx.partialSign(signer);
+    tx = await p.sign(tx);
+    await chain.send(chain.base, tx);
+    openSheet(`<h2>Fast play</h2><p>Now allow the arena to take stakes from your rollup balance…</p>`);
+    const allowance = Math.max(balanceOnRollup, 1_000_000_000);
+    const approve = await p.sign(await chain.fresh(chain.er, p.pubkey, [chain.approveIx(p.pubkey, allowance)]));
+    await chain.send(chain.er, approve);
+    session = { signer, validUntil };
+    saveSession(p.pubkey, session);
+    closeSheet();
+    toast("Fast play on");
+  } catch (e) {
+    openSheet(`<h2>Fast play is still off</h2><p>${errText(e)}</p>`);
+  }
+}
+
+/** Who signs a move: the session key, the guest key, or the wallet (popup). */
+async function signMove(ixs: Awaited<ReturnType<Chain["placeIx"]>>[]): Promise<Transaction> {
+  const p = player!;
+  if (session) {
+    const tx = await chain.fresh(chain.er, session.signer.publicKey, ixs);
+    tx.partialSign(session.signer);
+    return tx;
+  }
+  return p.sign(await chain.fresh(chain.er, p.pubkey, ixs));
+}
+
+const signerKey = () => (session ? session.signer.publicKey : player!.pubkey);
+const sessionPda = () => (session ? chain.session(session.signer.publicKey, player!.pubkey) : null);
+
+async function place(d: Draft) {
+  if (!player || !joined) return;
+  const pending = { roundId: d.roundId, tick: d.tick, lo: d.lo, hi: d.hi, at: board.now() };
+  board.pending.push(pending);
+  try {
+    const ix = await chain.placeIx(player.pubkey, signerKey(), sessionPda(), d.roundId, d.tick, d.lo, d.hi, stake);
+    await chain.send(chain.er, await signMove([ix]));
+    const pct = d.chance / 100;
+    toast(d.chance <= cfg.rules.queenMaxBps ? `Queen gate placed · ${pct.toFixed(1)}%` : `Gate placed · ${Math.round(pct)}% chance`, "quiet");
+  } catch (e) {
+    board.pending = board.pending.filter((x) => x !== pending);
+    toast(errText(e), "bad");
+  }
+}
+
+async function pull(roundId: number, index: number) {
+  if (!player) return;
+  try {
+    const ix = await chain.pullIx(player.pubkey, signerKey(), sessionPda(), roundId, index);
+    await chain.send(chain.er, await signMove([ix]));
+    toast("Pulled out: 90% back to your winnings", "quiet");
+  } catch (e) {
+    toast(errText(e), "bad");
+  }
+}
+
+async function collect() {
+  if (!player) return;
+  const b = $<HTMLButtonElement>("collect");
+  b.disabled = true;
+  try {
+    await chain.send(chain.er, await signMove([await chain.claimIx(player.pubkey, signerKey(), sessionPda())]));
+    toast("Collected to your balance", "quiet");
+  } catch (e) {
+    toast(errText(e), "bad");
+  } finally {
+    b.disabled = false;
+  }
+}
+
+function errText(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/User rejected|rejected the request|cancel/i.test(m)) return "Cancelled in the wallet";
+  if (/insufficient funds|0x1\b/.test(m)) return "Not enough balance on the rollup for that stake";
+  return m.length > 160 ? `${m.slice(0, 157)}…` : m;
+}
+
+// ---- live state -----------------------------------------------------------------
+
+function render() {
+  const who = $("who");
+  who.textContent = player ? (player.kind === "guest" ? `Guest ${short(player.pubkey.toBase58())}` : short(player.pubkey.toBase58())) : "Connect";
+  who.classList.toggle("ghost", !!player);
+  const s = state;
+  if (s) {
+    $("price").textContent = s.price ? `$${(s.price / 1e8).toFixed(2)}` : "…";
+    $("jackpot").textContent = usd(s.jackpot);
+    const me = s.me;
+    $("credit").textContent = me ? usd(me.credit) : "–";
+    $<HTMLButtonElement>("collect").hidden = !me || me.credit < 10_000;
+    $("streak").textContent = me ? String(me.streak) : "0";
+    const next = s.rounds.find((r) => r.phase === "open" && r.rush && r.start > s.now);
+    $("jackLabel").textContent = next ? `Jackpot · rush in ${Math.ceil(next.start - s.now)}s` : "Jackpot";
+  }
+  $("balance").textContent = player && joined ? usd(balanceOnRollup) : "–";
+  if (!$("hint").dataset.busy) restingHint();
+}
+
+async function pollState() {
+  try {
+    state = await api.state(player?.pubkey);
+    board.push(state);
+    const me = state.me;
+    if (me) {
+      if (lastWon >= 0 && me.record.won > lastWon) {
+        const won = me.record.won - lastWon;
+        toast(`+${usd(won)} · threaded${me.streak > 1 ? ` · streak ${me.streak}` : ""}`);
+        $("credit").parentElement?.classList.add("pop");
+        setTimeout(() => $("credit").parentElement?.classList.remove("pop"), 500);
+      }
+      lastWon = me.record.won;
+      // drop optimistic gates once the rollup shows them
+      board.pending = board.pending.filter(
+        (p) => !me.hands.some((h) => h.roundId === p.roundId && h.gates.some((g) => g.tick === p.tick && g.lo === p.lo && g.hi === p.hi)),
+      );
+    } else lastWon = -1;
+    render();
+  } catch {
+    /* the next poll will try again */
+  }
+}
+
+async function pollBalance() {
+  if (!player || !joined) return;
+  try {
+    balanceOnRollup = (await api.balance(player.pubkey)).onRollup;
+    render();
+  } catch {
+    /* try later */
+  }
+}
+
+async function restore() {
+  const last = lastWallet();
+  if (last === "guest" && cfg.network === "devnet") return useplayer(guest());
+  if (!last) return;
+  const tryConnect = async () => {
+    const w = walletsAvailable().find((x) => x.name === last);
+    if (!w || player) return false;
+    try {
+      await useplayer(await connectWallet(w, cfg.network, true));
+    } catch {
+      /* the wallet wants a click first */
+    }
+    return true;
+  };
+  if (!(await tryConnect())) {
+    const stop = onWalletsChange(() => void tryConnect().then((done) => done && stop()));
+  }
+}
+
+async function main() {
+  cfg = await api.config();
+  chain = new Chain(cfg);
+  $("net").textContent = cfg.network;
+  $("net").classList.toggle("main", cfg.network === "mainnet");
+  board = new Board($<HTMLCanvasElement>("board"), cfg);
+  board.onPlace = (d) => void place(d);
+  board.onPull = (r, i) => void pull(r, i);
+  board.onHint = hint;
+
+  $("who").addEventListener("click", () => (player ? showAccount() : showConnect()));
+  $("how").addEventListener("click", showHow);
+  $("collect").addEventListener("click", () => void collect());
+  document.querySelectorAll<HTMLButtonElement>(".chip").forEach((c) =>
+    c.addEventListener("click", () => {
+      stake = Number(c.dataset.stake);
+      document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c));
+    }),
+  );
+
+  restingHint();
+  await pollState();
+  setInterval(() => void pollState(), 400);
+  setInterval(() => void pollBalance(), 3000);
+  await restore();
+  void pollBalance();
+  try {
+    if (!localStorage.getItem("swarm.seenHow")) {
+      localStorage.setItem("swarm.seenHow", "1");
+      if (!player) showHow();
+    }
+  } catch {
+    /* no storage: skip the intro */
+  }
+}
+
+void main();

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SWARM · thread the SOL price</title>
+<meta name="description" content="Drop gates ahead of the live SOL price. Every gate the price threads shares the round's pot. Pari-mutuel, on a MagicBlock rollup on Solana." />
+<link rel="icon" href="/logo.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="play">
+<header>
+  <a class="logo" href="/" aria-label="SWARM home"><img src="/logo.svg" width="28" height="28" alt="" />SWARM</a>
+  <span class="tag" id="net">devnet</span>
+  <div class="price" aria-live="off"><small>SOL</small><span id="price">…</span></div>
+  <nav>
+    <a href="/stats" class="link">Stats</a>
+    <button class="btn ghost" id="how" type="button">How it works</button>
+    <button class="btn" id="who" type="button">Connect</button>
+  </nav>
+</header>
+
+<main>
+  <canvas id="board" aria-label="Game board: time left to right, SOL price up and down"></canvas>
+  <div id="hint" role="status"></div>
+  <div id="toast" role="status"></div>
+</main>
+
+<footer>
+  <div class="stat jack"><small id="jackLabel">Jackpot</small><b id="jackpot">$0.00</b></div>
+  <div class="stat"><small>Your balance</small><b id="balance">–</b></div>
+  <div class="stat win"><small>Winnings</small><b id="credit">–</b><button class="mini" id="collect" type="button" hidden>Collect</button></div>
+  <div class="stat best"><small>Streak</small><b id="streak">0</b></div>
+  <div class="chips" role="radiogroup" aria-label="Stake per gate">
+    <small>Stake</small>
+    <button class="chip" data-stake="500000" type="button">$0.50</button>
+    <button class="chip on" data-stake="1000000" type="button">$1</button>
+    <button class="chip" data-stake="2000000" type="button">$2</button>
+    <button class="chip" data-stake="5000000" type="button">$5</button>
+  </div>
+</footer>
+
+<dialog id="sheet">
+  <form method="dialog" class="sheet-body" id="sheetBody"></form>
+</dialog>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
