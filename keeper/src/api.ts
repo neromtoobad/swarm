@@ -132,6 +132,8 @@ export function serve(port: number, d: ApiDeps): http.Server {
     const s = d.snap;
     const bots = d.botKeys();
     const people = s.players.filter((p) => !bots.has(p.user.toBase58()));
+    const sum = (list: typeof s.players) =>
+      list.reduce((t, p) => ({ gates: t.gates + p.record.gates, staked: t.staked + p.record.staked, won: t.won + p.record.won }), { gates: 0, staked: 0, won: 0 });
     return {
       network: NETWORK,
       arena: d.arenaFile.arena,
@@ -140,6 +142,9 @@ export function serve(port: number, d: ApiDeps): http.Server {
       jackpot: s.ledger?.jackpot ?? 0,
       fees: s.ledger?.fees ?? 0,
       players: { all: s.players.length, people: people.length, houseBots: s.players.length - people.length },
+      // the same totals, from each player's on-chain record, split by who played
+      byPeople: sum(people),
+      byHouseBots: sum(s.players.filter((p) => bots.has(p.user.toBase58()))),
       leaders: [...s.players]
         .sort((a, b) => b.record.won - a.record.won)
         .slice(0, 10)

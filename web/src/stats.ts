@@ -7,6 +7,8 @@ type Stats = {
   jackpot: number;
   fees: number;
   players: { all: number; people: number; houseBots: number };
+  byPeople: { gates: number; staked: number; won: number };
+  byHouseBots: { gates: number; staked: number; won: number };
   leaders: { user: string; bot: boolean; gates: number; threaded: number; won: number }[];
   recentRounds: { roundId: number; pot: number; gates: number; threaded: number; winnersPool: number; queensPool: number; closing: number; void: boolean }[];
   since: string;
@@ -35,6 +37,9 @@ async function refresh() {
   }
   $("jackpot").textContent = usd(s.jackpot);
   $("players").textContent = `${s.players.people}${s.players.houseBots ? ` + ${s.players.houseBots} bots` : ""}`;
+  const row = (who: string, n: number, x: { gates: number; staked: number; won: number }) =>
+    `<tr><td>${who}</td><td class="n">${n}</td><td class="n">${x.gates.toLocaleString()}</td><td class="n">${usd(x.staked)}</td><td class="n">${usd(x.won)}</td></tr>`;
+  $("split").innerHTML = row("People", s.players.people, s.byPeople) + (s.players.houseBots ? row("House bots (devnet only)", s.players.houseBots, s.byHouseBots) : "");
   $("recent").innerHTML =
     s.recentRounds
       .slice(0, 15)
