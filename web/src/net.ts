@@ -4,6 +4,7 @@
 import { AnchorProvider, BN, Program } from "@coral-xyz/anchor";
 import type { Idl } from "@coral-xyz/anchor";
 import { getAssociatedTokenAddressSync, createApproveInstruction } from "@solana/spl-token";
+import { delegateSpl, withdrawSpl } from "@magicblock-labs/ephemeral-rollups-sdk";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
 import idlJson from "../../keeper/idl/swarm.json";
 
@@ -47,6 +48,7 @@ export type Me = {
   record: { gates: number; threaded: number; staked: number; won: number; bestStreak: number };
   hands: { slot: number; roundId: number; stage: "empty" | "placed" | "scored"; gates: Gate[] }[];
 };
+export type Balance = { wallet: number; rollup: number; parked: number; delegated: boolean; sol: number };
 export type State = {
   now: number;
   price: number;
@@ -76,7 +78,7 @@ async function post<T>(path: string, data: unknown): Promise<T> {
 export const api = {
   config: () => get<Config>("/api/config"),
   state: (me?: PublicKey) => get<State>(`/api/state${me ? `?me=${me.toBase58()}` : ""}`),
-  balance: (me: PublicKey) => get<{ onBase: number; onRollup: number; sol: number }>(`/api/balance?me=${me.toBase58()}`),
+  balance: (me: PublicKey) => get<Balance>(`/api/balance?me=${me.toBase58()}`),
   stats: () => get<Record<string, unknown>>("/api/stats"),
   startJoin: (user: PublicKey) => post<{ joined?: boolean; tx?: string }>("/api/join", { user: user.toBase58() }),
   finishJoin: (user: PublicKey, signed: string) => post<{ joined: boolean; signature: string }>("/api/join", { user: user.toBase58(), signed }),
@@ -187,6 +189,19 @@ export class Chain {
 
   /** Rollup: the arena may spend up to `amount` of the player's tokens, for gates placed by the session key. */
   approveIx = (user: PublicKey, amount: number) => createApproveInstruction(this.tokens(user), this.arena, user, BigInt(amount));
+
+  // ---- moving tokens between the wallet and the rollup ---------------------------
+  // MagicBlock's shuttle flows: the player's token account stays on the rollup,
+  // and a one-off shuttle account carries the tokens across in one base-layer
+  // transaction, signed once by the player.
+
+  /** Base layer: move `amount` from the rollup balance to the player's wallet. */
+  toWalletIxs = (user: PublicKey, amount: bigint) =>
+    withdrawSpl(user, this.mint, amount, { validator: new PublicKey(this.cfg.validator), initIfMissing: false, initAtasIfMissing: true });
+
+  /** Base layer: move `amount` from the player's wallet onto the rollup. */
+  toRollupIxs = (user: PublicKey, amount: bigint) =>
+    delegateSpl(user, this.mint, amount, { validator: new PublicKey(this.cfg.validator), initIfMissing: false });
 
   /** Sends a signed transaction and waits until it's confirmed. */
   async send(connection: Connection, tx: Transaction): Promise<string> {

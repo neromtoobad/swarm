@@ -2,7 +2,7 @@
 import "./shim.js";
 import { Keypair, LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
 import { Board, type Draft } from "./board.js";
-import { api, Chain, type Config, type State } from "./net.js";
+import { api, Chain, type Balance, type Config, type State } from "./net.js";
 import {
   connectWallet, dropSession, guest, lastWallet, loadSession, onWalletsChange, rememberGuest, saveSession, walletsAvailable,
   type Player, type Session,
@@ -22,6 +22,7 @@ let stake = 1_000_000;
 let state: State | null = null;
 let lastWon = -1;
 let balanceOnRollup = 0;
+let bal: Balance | null = null;
 
 // ---- feedback -------------------------------------------------------------------
 
@@ -112,10 +113,13 @@ function showAccount() {
     `<h2>${p.name}</h2>
     <p class="mono">${p.pubkey.toBase58()}</p>
     <p>${fast}</p>
+    ${joined && bal ? `<p class="note">On the rollup ${usd(bal.rollup)} · in your wallet ${usd(bal.wallet)}</p>` : ""}
     <div class="list">
       ${!joined ? `<button class="btn" data-join type="button">Join${cfg.faucet ? " with 100 test USDC" : ""}</button>` : ""}
       ${joined && p.kind === "wallet" && !session ? `<button class="btn" data-fast type="button">Turn on fast play</button>` : ""}
       ${joined && session ? `<button class="btn quiet" data-slow type="button">Turn off fast play</button>` : ""}
+      ${joined && bal && bal.delegated && bal.rollup > 0 ? `<button class="btn quiet" data-out-money type="button">Move ${usd(bal.rollup)} to your wallet</button>` : ""}
+      ${joined && bal && bal.wallet > 0 ? `<button class="btn" data-in-money type="button">Move ${usd(bal.wallet)} onto the rollup</button>` : ""}
       <a class="btn quiet" href="/stats">Stats and your record</a>
       <button class="btn quiet" data-out type="button">Disconnect</button>
     </div>
@@ -123,6 +127,8 @@ function showAccount() {
     (root) => {
       root.querySelector("[data-join]")?.addEventListener("click", () => void join());
       root.querySelector("[data-fast]")?.addEventListener("click", () => void enableFastPlay());
+      root.querySelector("[data-out-money]")?.addEventListener("click", () => void moveToWallet());
+      root.querySelector("[data-in-money]")?.addEventListener("click", () => void moveToRollup());
       root.querySelector("[data-slow]")?.addEventListener("click", () => {
         dropSession(p.pubkey);
         session = null;
@@ -216,6 +222,44 @@ async function enableFastPlay() {
   }
 }
 
+/** Rollup → wallet, in one base-layer transaction. */
+async function moveToWallet() {
+  if (!player || !bal) return;
+  const p = player;
+  const amount = bal.rollup;
+  try {
+    openSheet(`<h2>Moving to your wallet</h2><p>Withdrawing ${usd(amount)} from the rollup to your wallet on Solana…</p>`);
+    const tx = await p.sign(await chain.fresh(chain.base, p.pubkey, await chain.toWalletIxs(p.pubkey, BigInt(amount))));
+    await chain.send(chain.base, tx);
+    for (let i = 0; i < 15; i++) {
+      await pollBalance();
+      if (bal && bal.wallet > 0) break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    closeSheet();
+    toast(`${usd(amount)} is on its way to your wallet`);
+  } catch (e) {
+    openSheet(`<h2>Move stopped</h2><p>${errText(e)}</p>`);
+  }
+}
+
+/** Wallet → rollup, in one base-layer transaction. */
+async function moveToRollup() {
+  if (!player || !bal) return;
+  const p = player;
+  const amount = bal.wallet;
+  try {
+    openSheet(`<h2>Moving onto the rollup</h2><p>Depositing ${usd(amount)} from your wallet…</p>`);
+    const tx = await p.sign(await chain.fresh(chain.base, p.pubkey, await chain.toRollupIxs(p.pubkey, BigInt(amount))));
+    await chain.send(chain.base, tx);
+    await pollBalance();
+    closeSheet();
+    toast("On the rollup. Drop a gate");
+  } catch (e) {
+    openSheet(`<h2>Move stopped</h2><p>${errText(e)}</p>`);
+  }
+}
+
 /** Who signs a move: the session key, the guest key, or the wallet (popup). */
 async function signMove(ixs: Awaited<ReturnType<Chain["placeIx"]>>[]): Promise<Transaction> {
   const p = player!;
@@ -274,6 +318,7 @@ function errText(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/User rejected|rejected the request|cancel/i.test(m)) return "Cancelled in the wallet";
   if (/insufficient funds|0x1\b/.test(m)) return "Not enough balance on the rollup for that stake";
+  if (/isn't approved to spend/.test(m)) return "Fast play needs approving again: turn it off and on in your account";
   return m.length > 160 ? `${m.slice(0, 157)}…` : m;
 }
 
@@ -325,7 +370,8 @@ async function pollState() {
 async function pollBalance() {
   if (!player || !joined) return;
   try {
-    balanceOnRollup = (await api.balance(player.pubkey)).onRollup;
+    bal = await api.balance(player.pubkey);
+    balanceOnRollup = bal.rollup;
     render();
   } catch {
     /* try later */
