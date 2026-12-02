@@ -3,7 +3,8 @@
 //
 // Env: SWARM_NETWORK (devnet|mainnet), SWARM_KEEPER_KEY / SWARM_ADMIN_KEY
 // (JSON byte arrays; default ~/.swarm-v2/*.json), SWARM_BOTS (devnet house
-// bots, default 4), PORT (default 8787).
+// bots, default 4), PORT (default 8787), SWARM_WEB_ONLY=1 (serve the app and
+// read state, but crank nothing: for a local preview while another keeper runs).
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -58,10 +59,13 @@ async function main() {
     throw new Error(`this key isn't the arena's keeper (${snap.ledger.settings.keeper.toBase58()})`);
   }
 
+  const webOnly = process.env.SWARM_WEB_ONLY === "1";
+  if (webOnly) log("web-only mode: serving the app and reading state; not cranking, posting volatility or running bots");
+
   const crank = new Crank(er, erProgram, keeper, arena, ledger, feed, roundSecs, lockSecs, snap, log);
   const vol = new Vol(er, erProgram, keeper, arena, ledger, snap);
 
-  const botCount = NETWORK === "devnet" ? Number(process.env.SWARM_BOTS || 4) : 0;
+  const botCount = NETWORK === "devnet" && !webOnly ? Number(process.env.SWARM_BOTS || 4) : 0;
   let bots: Bots | null = null;
   if (botCount > 0 && admin) {
     bots = new Bots(base, er, program, erProgram, admin, arena, ledger, new PublicKey(file.mint), new PublicKey(file.vault), feed, new PublicKey(file.validator), roundSecs, lockSecs, snap, log);
@@ -87,6 +91,10 @@ async function main() {
 
   void loop("clock", 10_000, () => snap.syncClock());
   void loop("players", 1_500, () => snap.refreshPlayers());
+  if (webOnly) {
+    void loop("state", 250, () => snap.refresh());
+    return;
+  }
   void loop("vol", 20_000, () => vol.post());
   void loop("crank", 250, async () => {
     await snap.refresh();

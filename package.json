@@ -10,7 +10,8 @@
     "web:build": "esbuild web/src/main.ts web/src/stats.ts --bundle --format=esm --platform=browser --target=es2020 --minify --sourcemap --outdir=web/js --define:global=globalThis --loader:.json=json",
     "keeper": "npm run web:build && tsx keeper/src/main.ts",
     "start": "npm run keeper",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "preview": "npm run web:build && SWARM_WEB_ONLY=1 tsx keeper/src/main.ts"
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",
