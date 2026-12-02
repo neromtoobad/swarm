@@ -12,6 +12,6 @@ magicblock-test-storage/
 .env
 *.keypair.json
 keys/
-web/chain.js
+web/js/
 .DS_Store
 tests-magicsvm/target/
