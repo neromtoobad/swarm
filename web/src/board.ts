@@ -136,7 +136,8 @@ export class Board {
   }
   /** seconds of past and future on screen */
   private get span() {
-    return this.narrow ? { past: 12, future: 62 } : { past: 24, future: 84 };
+    // phones show the live round and the next one or two, wide enough to draw in
+    return this.narrow ? { past: 10, future: 42 } : { past: 24, future: 84 };
   }
   private get nowX() {
     return (this.w * this.span.past) / (this.span.past + this.span.future);

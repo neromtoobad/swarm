@@ -97,11 +97,13 @@ function hint(text: string) {
   hintTimer = window.setTimeout(() => restingHint(), 3500);
 }
 
+const phone = matchMedia("(max-width: 760px)");
+
 function restingHint() {
   const h = $("hint");
-  if (!player) h.innerHTML = "<b>Press Connect</b> to play. The board is live: SOL's price from the MagicBlock rollup";
+  if (!player) h.innerHTML = phone.matches ? "<b>Connect</b> to play" : "<b>Press Connect</b> to play. The board is live: SOL's price from the MagicBlock rollup";
   else if (!joined) h.innerHTML = "<b>Join</b> to get your stake onto the rollup";
-  else h.innerHTML = "Press ahead of the price inside an <b>open</b> round, drag to size the gap, let go to place";
+  else h.innerHTML = phone.matches ? "Drag in an <b>open</b> round to drop a gate" : "Press ahead of the price inside an <b>open</b> round, drag to size the gap, let go to place";
 }
 
 // ---- share a win -----------------------------------------------------------------
@@ -450,7 +452,8 @@ function render() {
       $("rankBar").style.width = `${r.next ? ((r.xp - r.lo) / (r.hi - r.lo)) * 100 : 100}%`;
     }
     const next = s.rounds.find((r) => r.phase === "open" && r.rush && r.start > s.now);
-    $("jackLabel").textContent = next ? `Jackpot · rush in ${Math.ceil(next.start - s.now)}s` : "Jackpot";
+    const rushIn = next ? Math.ceil(next.start - s.now) : 0;
+    $("jackLabel").textContent = next ? (phone.matches ? `Rush in ${rushIn}s` : `Jackpot · rush in ${rushIn}s`) : "Jackpot";
     $("jackLabel").parentElement?.classList.toggle("rush", !!next);
   }
   money("balance", player && joined ? balanceOnRollup : null);

@@ -200,32 +200,27 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   nav { margin-left: auto; }
   .btn { padding: 7px 11px; font-size: 13px; }
   .who-kind, .price { display: none; }
-  .you { flex-wrap: wrap; }
-  .you .rank { flex: 0 0 100%; padding-bottom: 8px; margin-bottom: 8px; }
-  .rank .bar { margin-top: 6px; }
   #who { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .price .coin { display: none; }
   nav { min-width: 0; }
   .wrap { flex-direction: column; padding: 8px 8px 10px; gap: 8px; }
   main { flex: 1; min-height: 0; border-radius: 14px; }
-  #hint { left: 10px; bottom: 10px; font-size: 12px; }
-  aside { width: auto; gap: 8px; }
-  .card { padding: 10px 12px; border-radius: 12px; }
-  .jack { display: flex; align-items: baseline; gap: 10px; padding-bottom: 12px; }
-  .jack b { font-size: 22px; margin: 0; }
-  .jack em { display: none; }
-  .jack .wm { width: 30px; height: 24px; right: 12px; top: 50%; transform: translateY(-50%); }
-  .pair { display: grid; grid-template-columns: 1fr; gap: 8px; }
-  .you { display: flex; gap: 12px; }
-  .you .row { flex: 1; flex-direction: column; align-items: flex-start; gap: 0; min-height: 0; }
-  .you .row + .row { margin: 0; padding: 0 0 0 12px; border-top: 0; border-left: 1px solid var(--hair); }
-  .you .row small { font-size: 11px; }
-  .you .row b { font-size: 16px; }
-  .you .row.best { flex: 0 0 auto; }
-  .mini { display: none; }
-  .stake { padding: 0; border: 0; background: none; }
+  #hint { left: 10px; bottom: 10px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the phone keeps it basic: the board, one row of four numbers, the stakes */
+  aside { width: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .pair, .you { display: contents; }
+  .you .rank, .you .row .pips, .jack .wm, .jack em, .mini { display: none; }
+  .you .row, .jack { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; min-height: 0;
+    padding: 8px 10px; margin: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .you .row + .row { margin: 0; padding: 8px 10px; border-left: 1px solid var(--line); }
+  .you .row small, .jack small { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .you .row b, .jack b { font: 500 14px/1.25 "Geist Mono", monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; margin: 0; }
+  .you .row span { gap: 0; }
+  .jack { order: 4; background: var(--ink); border-color: var(--ink); padding-bottom: 10px; }
+  .jack .stripe { height: 3px; }
+  .stake { order: 5; grid-column: 1 / -1; padding: 0; border: 0; background: none; }
   .stake small { display: none; }
-  .chip { padding: 10px 0; font-size: 14px; }
+  .chip { padding: 12px 0; font-size: 15px; }
   .credits, .feed { display: none; }
   .welcome { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 14px; }
   .welcome h2 { font-size: 17px; }
