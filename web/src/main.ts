@@ -67,7 +67,7 @@ function showHow() {
     <ol>
       <li><b>Drop a gate</b> on a second of an open round, at a price. Drag to size its gap.</li>
       <li>When the price gets to that second, it <b>threads</b> your gate if it's inside the gap.</li>
-      <li>Threaded gates <b>split the round's pot</b>. Tighter gaps take bigger shares. Gates under a 10% chance are <b>queens</b> and also split half the jackpot.</li>
+      <li>Threaded gates <b>split the round's pot</b>. Tighter gaps take bigger shares. Gates under a 10% chance are <b>queens</b> and also share half the jackpot, up to 5× their stake.</li>
     </ol>
     <p class="note">No house: players' stakes are the prize, minus 5% (2% fee, 3% to the jackpot). Rounds lock 5 s before they start. Pulling a gate out before lock returns 90%. Every 5th round is a honey rush with a bigger jackpot drip.</p>
     <div class="row"><button class="btn" value="ok">Got it</button></div>`);

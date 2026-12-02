@@ -9,8 +9,8 @@ SWARM is a 20-second prediction game on the SOL price. You draw a gate ahead of 
 - **Chance.** When a gate is placed, the program prices it: the chance the price sits inside the range at that second, treating the price as a random walk at the recent volatility, `p = Φ((hi − p₀)/s) − Φ((lo − p₀)/s)`. The chance is clamped to 2–99%. Gates likelier than 85% are refused as too safe.
 - **Payouts.** Every threaded gate shares the pot by weight = stake ÷ chance, so a tight gate earns a bigger share than a wide one for the same stake.
 - **Rake.** 5% of each pot: 2% fee, 3% to the jackpot. A round nobody threads sends its pot, less the fee, to the jackpot.
-- **Jackpot drip.** A round with winners also pays out 5% of the jackpot (capped at the pot). Every fifth round is a **honey rush**: 15%, capped at twice the pot.
-- **Queen gate.** A threaded gate whose chance was 10% or less also splits half of the jackpot with any other threaded queens.
+- **Jackpot drip.** A round with winners also pays out 5% of the jackpot, capped at 10% of the pot. Every fifth round is a **honey rush**: 15%, capped at 20% of the pot. The caps keep even the safest gate (85%) played alone below break-even: 0.85 × (0.95 + 0.20) < 1.
+- **Queen gate.** A threaded gate whose chance was 10% or less also shares half of the jackpot with any other threaded queens, by weight, up to 5× its own stake. What a queen can't take stays in the jackpot, so a minimum-stake queen can't empty it.
 - **Streak.** Each round in a row with a threaded gate adds 10% to the weight of your next gates, up to 5 rounds.
 - **Pulling out.** Before lock you can pull a gate out and get 90% of its stake back.
 - **Fair timing.** Only the keeper records prices, and it must record each second within 2 seconds. A missed second voids the whole round and every stake is refunded in full, so nobody can choose the moment a price is taken.

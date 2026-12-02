@@ -4,7 +4,7 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 
 **Live (devnet):** https://keeper-production-5d1aa693.up.railway.app/?intro=0 · **Stats:** [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
 
-**Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 365+ rounds played and paid on the rollup. `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
+**Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 365+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
 
 ![The SWARM board: the live SOL price on the left, open rounds with players' gates on the right](docs/board.png)
 
@@ -24,18 +24,18 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 
 | Claim | Where in code | Check |
 |---|---|---|
-| A gate's chance is computed on chain at placement, from the oracle price and the posted volatility (normal-CDF of the price at that second) | `programs/swarm/src/lib.rs:510-515`, `crates/swarm-math/src/lib.rs:50` | `npm run test:math`; `tests-magicsvm/tests/rounds.rs:756` |
-| Gates likelier than 85% are refused, and both edges must sit within 5% of the price | `programs/swarm/src/lib.rs:511-516` | `rounds.rs:711-713` (`GateTooSafe`, `GateTooFar`) |
-| Threaded gates split the pot by stake ÷ chance (+10% per streak round, up to 5); queens (≤ 10% chance) also split half the jackpot | `crates/swarm-math/src/lib.rs:73`, `programs/swarm/src/lib.rs:435-441` | `rounds.rs:787-797` |
-| 5% rake: 2% fee, 3% to the jackpot; a round nobody threads sends its pot (less the fee) to the jackpot | `crates/swarm-math/src/lib.rs:126-142` | `rounds.rs:810-811` |
-| The keeper records each second's price; the program reads the oracle itself and rejects prices older than 10 s, so the keeper can't choose the price | `programs/swarm/src/lib.rs:317-346`, `programs/swarm/src/custody.rs:20-27` | `rounds.rs:768` |
-| A second recorded more than 2 s late voids the whole round and refunds every stake in full; anyone can trigger the void | `programs/swarm/src/lib.rs:42`, `:368-376`, `:650-655`, `:465-492` | `rounds.rs:839` `a_missed_second_voids_and_refunds` |
-| Scoring, payouts and refunds are permissionless cranks | `programs/swarm/src/lib.rs:380`, `:418`, `:899-907` (`Crank`: any signer) | Rollup txs from `tools/check-live.ts` |
-| Pulling a gate out before lock returns 90% | `programs/swarm/src/lib.rs:573-613`, `crates/swarm-math/src/lib.rs:80` | `rounds.rs:747-749` |
-| Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:499`, `:526-544`; `web/src/main.ts:201-224`; `web/src/net.ts:164-191` | `rounds.rs:740`, `:802` |
+| A gate's chance is computed on chain at placement, from the oracle price and the posted volatility (normal-CDF of the price at that second) | `programs/swarm/src/lib.rs:509-514`, `crates/swarm-math/src/lib.rs:58` | `npm run test:math`; `tests-magicsvm/tests/rounds.rs:756` |
+| Gates likelier than 85% are refused, and both edges must sit within 5% of the price | `programs/swarm/src/lib.rs:510-515` | `rounds.rs:711-713` (`GateTooSafe`, `GateTooFar`) |
+| Threaded gates split the pot by stake ÷ chance (+10% per streak round, up to 5); queens (≤ 10% chance) also share half the jackpot, up to 5× their stake each | `crates/swarm-math/src/lib.rs:81`, `:102`, `programs/swarm/src/lib.rs:434-440` | `rounds.rs:787-797`, `npm run test:math` (`a_queen_takes_at_most_five_times_its_stake`) |
+| 5% rake: 2% fee, 3% to the jackpot; a round nobody threads sends its pot (less the fee) to the jackpot; the jackpot drip is capped at 10% of the pot (20% on rushes), so playing alone is never +EV | `crates/swarm-math/src/lib.rs:140-157` | `rounds.rs:810-811` |
+| The keeper records each second's price; the program reads the oracle itself and rejects prices older than 10 s, so the keeper can't choose the price | `programs/swarm/src/lib.rs:316-345`, `programs/swarm/src/custody.rs:20-27` | `rounds.rs:768` |
+| A second recorded more than 2 s late voids the whole round and refunds every stake in full; anyone can trigger the void | `programs/swarm/src/lib.rs:42`, `:367-375`, `:649-654`, `:464-491` | `rounds.rs:839` `a_missed_second_voids_and_refunds` |
+| Scoring, payouts and refunds are permissionless cranks | `programs/swarm/src/lib.rs:379`, `:417`, `:898-906` (`Crank`: any signer) | Rollup txs from `tools/check-live.ts` |
+| Pulling a gate out before lock returns 90% | `programs/swarm/src/lib.rs:572-612`, `crates/swarm-math/src/lib.rs:88` | `rounds.rs:747-749` |
+| Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:498`, `:525-543`; `web/src/main.ts:201-224`; `web/src/net.ts:164-191` | `rounds.rs:740`, `:802` |
 | Moving tokens between your wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers) | `web/src/net.ts:199-204`, `web/src/main.ts:226-275` | Account sheet in the live app |
-| No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10% (the program upgrade key is separate; see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:634-640` | `rounds.rs:723` (`NotAdmin`) |
-| Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:148-160`, `programs/swarm/src/lib.rs:304-312` | `npm run test:math` |
+| No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10% (the program upgrade key is separate; see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:633-639` | `rounds.rs:723` (`NotAdmin`) |
+| Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:162-173`, `programs/swarm/src/lib.rs:302-311` | `npm run test:math` |
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
 | Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:30-31` | Play as guest in the live app |
 | House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:48`, `web/src/stats.ts:37`, `:48` | [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) |
@@ -78,10 +78,10 @@ A 20-second price call is a fun, quick bet. Today it's offered by operators who 
 ## How it works
 
 1. **Join.** A wallet signs one base-layer transaction that creates a player account, delegates it to the rollup, and moves tokens onto the rollup (`keeper/src/join.ts`, `web/src/main.ts:165`).
-2. **Place.** Pressing inside an open round and dragging sets the price range and the second; `place_gate` prices it from the oracle and takes the stake into the program vault (`programs/swarm/src/lib.rs:500`, `web/src/board.ts`).
-3. **Record.** Every second the keeper calls `record`, which writes the oracle price into the round (`programs/swarm/src/lib.rs:317`, `keeper/src/crank.ts`). Miss a second by more than 2 s and the round is void.
-4. **Score and pay.** After the last second, `score` marks threaded gates, the pot is split, and `pay` credits each player (`programs/swarm/src/lib.rs:380`, `:418`).
-5. **Collect.** `claim` moves winnings to the player's rollup token account; the account sheet moves them to the wallet in one transaction (`programs/swarm/src/lib.rs:617`, `web/src/net.ts:199`).
+2. **Place.** Pressing inside an open round and dragging sets the price range and the second; `place_gate` prices it from the oracle and takes the stake into the program vault (`programs/swarm/src/lib.rs:499`, `web/src/board.ts`).
+3. **Record.** Every second the keeper calls `record`, which writes the oracle price into the round (`programs/swarm/src/lib.rs:316`, `keeper/src/crank.ts`). Miss a second by more than 2 s and the round is void.
+4. **Score and pay.** After the last second, `score` marks threaded gates, the pot is split, and `pay` credits each player (`programs/swarm/src/lib.rs:379`, `:417`).
+5. **Collect.** `claim` moves winnings to the player's rollup token account; the account sheet moves them to the wallet in one transaction (`programs/swarm/src/lib.rs:616`, `web/src/net.ts:199`).
 
 ```
 wallet ──join (1 tx)──▶ base layer ──delegate──▶ MagicBlock rollup (devnet-eu)
@@ -94,14 +94,14 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 
 ## Sponsor and partner tech
 
-- **MagicBlock ephemeral rollups** are the core: rounds, ledger and players are delegated with `#[ephemeral]` and `delegate_*` (`programs/swarm/src/lib.rs:95`, `:214-260`); stakes sit in MagicBlock ephemeral SPL custody (`programs/swarm/src/custody.rs`); the price is the rollup's oracle feed; tokens move with the SDK's shuttle `withdrawSpl` / `delegateSpl` (`web/src/net.ts:199-204`); fast play uses MagicBlock session keys (`programs/swarm/src/lib.rs:499`).
+- **MagicBlock ephemeral rollups** are the core: rounds, ledger and players are delegated with `#[ephemeral]` and `delegate_*` (`programs/swarm/src/lib.rs:95`, `:214-260`); stakes sit in MagicBlock ephemeral SPL custody (`programs/swarm/src/custody.rs`); the price is the rollup's oracle feed; tokens move with the SDK's shuttle `withdrawSpl` / `delegateSpl` (`web/src/net.ts:199-204`); fast play uses MagicBlock session keys (`programs/swarm/src/lib.rs:498`).
 - **Solana devnet** base layer for accounts, custody and delegation.
 
 ## Trust model
 
 - **Upgrade key** (`DhRZCvbx…`, one key on devnet): the program is upgradeable, so whoever holds this key could replace the code, including the rules for the vault. It is the biggest trust assumption today. Before mainnet it moves to a multisig or the program is made immutable.
 - **The vault is program-owned.** Tokens leave it only through `pull_out` (90% back to the player), `claim` (the player's own credit, to the player's own token account) and `withdraw_fees` (the fee counter only, to the admin).
-- **Keeper key** (`Ddw9JRSB…`): may call `record` and `post_vol` only. It can't choose the price (the program reads the oracle and rejects stale prices) and can only choose the moment within a 2 s window; missing it voids and refunds the round. Volatility posts are held to 6–250% and to 25% per update while the last value is fresh (under 120 s). Volatility sets the odds of new gates only.
+- **Keeper key** (`Ddw9JRSB…`): may call `record` and `post_vol` only. It can't choose the price (the program reads the oracle and rejects stale prices) and can only choose the moment within a 2 s window; missing it voids and refunds the round. Volatility posts are held to 6–250% and to 25% of the last posted value per update, however long ago it was posted. Volatility sets the odds of new gates only.
 - **Admin key** (`BYVwi3sz…`, one key on devnet): `update_settings` can pause new gates (rounds in play still settle and claims still work), replace the keeper, change stake limits and set the rake up to 10%. A rake change applies to rounds split after it, including rounds already in play. On devnet the admin key is also the test token's mint authority and co-signs faucet joins.
 - **Fast play:** the session key lives in the browser for 12 hours. The program lets it act only for its own wallet, and it can spend stakes only through the SPL approval the wallet signed (`web/src/main.ts:213`).
 - **Guest wallets** (devnet only) are keypairs stored in the browser's localStorage. Clearing site data loses the test tokens.
