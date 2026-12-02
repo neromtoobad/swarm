@@ -8,23 +8,29 @@ import { chanceBps, sigmaOver } from "../../keeper/src/pricing.js";
 export type Draft = { roundId: number; tick: number; lo: number; hi: number; chance: number; ok: boolean; why: string };
 export type Pending = { roundId: number; tick: number; lo: number; hi: number; at: number };
 
-type Theme = Record<"bg" | "card" | "ink" | "muted" | "faint" | "line" | "hair" | "honey" | "honeyLt" | "honeyDeep" | "win" | "lose", string>;
+type Theme = Record<"card" | "ink" | "muted" | "faint" | "line" | "hair" | "accent" | "accentSoft" | "mint" | "win" | "lose" | "crowd", string>;
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const readTheme = (): Theme => ({
-  bg: css("--bg"),
   card: css("--card"),
   ink: css("--ink"),
   muted: css("--muted"),
   faint: css("--faint"),
   line: css("--line"),
   hair: css("--hair"),
-  honey: css("--honey"),
-  honeyLt: css("--honey-lt"),
-  honeyDeep: css("--honey-deep"),
+  accent: css("--accent"),
+  accentSoft: css("--accent-soft"),
+  mint: css("--mint"),
   win: css("--win"),
   lose: css("--lose"),
+  crowd: css("--crowd"),
 });
+
+// Solana's two brand colours: the player's own gates are drawn in them
+const SOL_PURPLE = "#9945FF";
+const SOL_GREEN = "#14F195";
+const SANS = "Geist, system-ui, sans-serif";
+const MONO = "'Geist Mono', ui-monospace, monospace";
 
 const PRICE_UNIT = 1e8;
 const fmtPrice = (p: number, step: number) => `$${(p / PRICE_UNIT).toFixed(step < 0.01 * PRICE_UNIT ? 3 : 2)}`;
@@ -231,7 +237,7 @@ export class Board {
     c.clearRect(0, 0, this.w, this.h);
     if (!s || !s.price) {
       c.fillStyle = th.muted;
-      c.font = "600 14px Nunito, system-ui, sans-serif";
+      c.font = `500 14px ${SANS}`;
       c.textAlign = "center";
       c.fillText("Waiting for the SOL price from the rollup…", this.w / 2, this.h / 2);
       return;
@@ -264,7 +270,7 @@ export class Board {
     const steps = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5].map((d) => d * PRICE_UNIT);
     const step = steps.find((st) => st * this.ppu >= 28) ?? steps[steps.length - 1];
     const first = Math.floor(this.pAt(this.h) / step) * step;
-    c.font = "400 11px 'DM Mono', ui-monospace, monospace";
+    c.font = `400 11px ${MONO}`;
     c.textAlign = "right";
     c.textBaseline = "middle";
     for (let p = first; p < first + spanP + step; p += step) {
@@ -275,7 +281,7 @@ export class Board {
       c.moveTo(0, y);
       c.lineTo(this.w, y);
       c.stroke();
-      if (y - 8 < 40) continue;
+      if (y - 8 < 44) continue;
       c.fillStyle = th.faint;
       c.fillText(fmtPrice(p, step), this.w - 8, y - 8);
     }
@@ -290,52 +296,69 @@ export class Board {
     const lock = r.start - this.cfg.lockSecs;
     const taking = r.phase === "open" && now < lock;
     const live = r.phase === "open" && now >= r.start;
+    const top = 6;
 
     c.save();
-    if (r.rush) {
-      c.fillStyle = th.honeyLt;
-      c.globalAlpha = 0.22;
-      c.fillRect(x0, 0, x1 - x0, this.h);
-      c.globalAlpha = 1;
-    }
-    if (taking) {
-      c.fillStyle = th.honey;
-      c.globalAlpha = 0.06;
-      c.fillRect(x0, 0, x1 - x0, this.h);
-      c.globalAlpha = 1;
-      c.setLineDash([5, 5]);
-      c.strokeStyle = th.honeyDeep;
+    // the round's panel: lilac while it plays, outlined and open while it takes gates
+    roundRect(c, x0 + 2, top, x1 - x0 - 4, this.h - top - 6, 12);
+    if (live) {
+      c.fillStyle = th.accentSoft;
+      c.fill();
+      c.strokeStyle = th.accent;
+      c.globalAlpha = 0.25;
+      c.lineWidth = 1;
+      c.stroke();
+    } else if (taking) {
+      c.fillStyle = th.card;
+      c.globalAlpha = 0.7;
+      c.fill();
+      c.globalAlpha = 0.55;
+      c.strokeStyle = th.accent;
+      c.setLineDash([4, 4]);
+      c.lineWidth = 1.25;
+      c.stroke();
+      c.setLineDash([]);
     } else {
       c.strokeStyle = th.line;
+      c.lineWidth = 1;
+      c.stroke();
     }
-    c.lineWidth = 1.5;
-    c.strokeRect(Math.round(x0) + 0.5, 30.5, Math.round(x1 - x0), this.h - 31);
-    c.setLineDash([]);
+    c.globalAlpha = 1;
+    if (r.rush) {
+      // rush rounds carry a thin Solana stripe along the top
+      const g = c.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0, SOL_PURPLE);
+      g.addColorStop(1, SOL_GREEN);
+      c.fillStyle = g;
+      roundRect(c, x0 + 14, top, x1 - x0 - 28, 3, 1.5);
+      c.fill();
+    }
 
-    // label, kept inside its own round
+    // labels, kept inside their own round
     c.beginPath();
-    c.rect(x0 + 2, 0, x1 - x0 - 4, 30);
+    c.rect(x0 + 2, 0, x1 - x0 - 4, 40);
     c.clip();
-    c.font = "700 12px Nunito, system-ui, sans-serif";
-    c.textAlign = "left";
     c.textBaseline = "middle";
-    const left = Math.max(x0 + 8, 8);
+    const left = Math.max(x0 + 12, 8);
     const n = this.narrow;
     let label: string;
-    if (r.phase === "void") label = n ? "Void" : "Void: refunding";
+    if (r.phase === "void") label = n ? "Void" : "Void · refunding";
     else if (r.phase === "scoring" || r.phase === "paying")
       label = r.threaded ? (n ? "Paying" : `Paying ${r.threaded} gate${r.threaded === 1 ? "" : "s"}`) : "Scoring";
     else if (live && now >= r.start + this.cfg.roundSecs) label = "Scoring";
-    else if (live) label = "Live";
-    else if (taking) label = n ? `Open · ${Math.ceil(lock - now)}s` : `Open · locks in ${Math.ceil(lock - now)}s`;
-    else label = n ? "Locked" : `Locked · starts in ${Math.ceil(r.start - now)}s`;
-    c.fillStyle = taking ? th.ink : th.muted;
-    c.fillText(label, left, 16);
+    else if (live) label = `Live · ${Math.max(0, Math.ceil(r.start + this.cfg.roundSecs - now))}s`;
+    else if (taking) label = `${r.rush ? "Rush" : "Open"} · ${Math.ceil(lock - now)}s`;
+    else label = n ? "Locked" : `Locked · starts ${Math.ceil(r.start - now)}s`;
+    c.font = `600 12px ${SANS}`;
+    c.textAlign = "left";
+    c.fillStyle = live || (taking && r.rush) ? th.accent : taking ? th.ink : th.muted;
+    c.fillText(label, left, 23);
     const w = c.measureText(label).width;
-    c.font = "400 11px 'DM Mono', ui-monospace, monospace";
+    c.font = `400 11px ${MONO}`;
     c.fillStyle = th.muted;
-    const extra = `${r.rush ? "honey rush · " : ""}pot $${(r.pot / 1e6).toFixed(2)} · ${r.players} in`;
-    if (!n && left + w + 10 + c.measureText(extra).width < x1 - 4) c.fillText(extra, left + w + 10, 16);
+    c.textAlign = "right";
+    const extra = n ? `$${(r.pot / 1e6).toFixed(2)}` : `$${(r.pot / 1e6).toFixed(2)} · ${r.players} in`;
+    if (left + w + 12 + c.measureText(extra).width < x1 - 12) c.fillText(extra, x1 - 12, 23);
     c.restore();
   }
 
@@ -346,86 +369,126 @@ export class Board {
     if (pts.length < 2) return;
     // now line
     c.strokeStyle = th.ink;
-    c.globalAlpha = 0.15;
+    c.globalAlpha = 0.5;
     c.lineWidth = 1;
     c.beginPath();
-    c.moveTo(Math.round(this.nowX) + 0.5, 30);
-    c.lineTo(Math.round(this.nowX) + 0.5, this.h);
+    c.moveTo(Math.round(this.nowX) + 0.5, 40);
+    c.lineTo(Math.round(this.nowX) + 0.5, this.h - 6);
     c.stroke();
     c.globalAlpha = 1;
 
-    c.strokeStyle = th.ink;
-    c.lineWidth = 2.5;
-    c.lineJoin = "round";
-    c.beginPath();
-    pts.forEach((h, i) => (i ? c.lineTo(this.xAt(h.t), this.yAt(h.p)) : c.moveTo(this.xAt(h.t), this.yAt(h.p))));
     const last = pts[pts.length - 1];
     const hx = this.nowX;
     const hy = this.yAt(last.p);
-    c.lineTo(hx, hy);
+    const trace = () => {
+      c.beginPath();
+      pts.forEach((h, i) => (i ? c.lineTo(this.xAt(h.t), this.yAt(h.p)) : c.moveTo(this.xAt(h.t), this.yAt(h.p))));
+      c.lineTo(hx, hy);
+    };
+    // soft purple wash under the line
+    trace();
+    c.lineTo(hx, this.h);
+    c.lineTo(this.xAt(pts[0].t), this.h);
+    c.closePath();
+    const wash = c.createLinearGradient(0, hy - 80, 0, this.h);
+    wash.addColorStop(0, "rgba(153, 69, 255, 0.13)");
+    wash.addColorStop(0.7, "rgba(153, 69, 255, 0)");
+    c.fillStyle = wash;
+    c.fill();
+
+    trace();
+    c.strokeStyle = th.ink;
+    c.lineWidth = 2.2;
+    c.lineJoin = "round";
     c.stroke();
 
-    // the bee: a honey hex at the head of the line
-    const r = 9 + Math.sin(ts / 180) * 0.6;
-    hex(c, hx, hy, r);
-    c.fillStyle = th.honey;
+    // the head: an ink dot in a breathing Solana-green halo
+    c.globalAlpha = 0.22 + Math.sin(ts / 260) * 0.06;
+    c.fillStyle = th.mint;
+    c.beginPath();
+    c.arc(hx, hy, 13, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+    c.beginPath();
+    c.arc(hx, hy, 5.5, 0, Math.PI * 2);
+    c.fillStyle = th.ink;
     c.fill();
     c.lineWidth = 2;
-    c.strokeStyle = th.ink;
+    c.strokeStyle = th.card;
     c.stroke();
 
     // price tag
     const label = fmtPrice(last.p, 0.01 * PRICE_UNIT);
-    c.font = "500 12px 'DM Mono', ui-monospace, monospace";
-    const tw = c.measureText(label).width + 12;
-    const tx = Math.max(4, hx - tw - 14);
+    c.font = `500 12px ${MONO}`;
+    const tw = c.measureText(label).width + 14;
+    const tx = Math.min(this.w - tw - 4, hx + 18);
     c.fillStyle = th.ink;
-    roundRect(c, tx, hy - 11, tw, 22, 6);
+    roundRect(c, tx, hy - 12, tw, 24, 6);
     c.fill();
-    c.fillStyle = th.honeyLt;
+    c.fillStyle = "#fff";
     c.textAlign = "left";
     c.textBaseline = "middle";
-    c.fillText(label, tx + 6, hy + 0.5);
+    c.fillText(label, tx + 7, hy + 0.5);
   }
 
-  /** A gate: the gap between two caps. Mine get an ink outline. */
-  private gateShape(x: number, lo: number, hi: number, fill: string, stroke: string | null, alpha: number, thick = false) {
+  /** A gate: a rounded bar spanning its price gap. The player's own are in Solana colours. */
+  private gateShape(x: number, lo: number, hi: number, kind: "crowd" | "mine" | "won" | "lost" | "draft" | "bad" | "pending", alpha = 1) {
     const c = this.ctx;
+    const th = this.theme;
     const yHi = this.yAt(hi);
     const yLo = this.yAt(lo);
-    const bw = thick ? 12 : 8;
-    const cap = thick ? 6 : 4;
-    c.globalAlpha = alpha * (thick ? 0.35 : 0.22);
-    c.fillStyle = fill;
-    roundRect(c, x - bw / 2, yHi, bw, Math.max(2, yLo - yHi), 3);
-    c.fill();
+    const big = kind !== "crowd" && kind !== "won" && kind !== "lost";
+    const bw = big ? 12 : 8;
+    const h = Math.max(4, yLo - yHi);
+    roundRect(c, x - bw / 2, yHi, bw, h, bw / 2);
     c.globalAlpha = alpha;
-    roundRect(c, x - bw / 2 - 2, yHi - cap, bw + 4, cap, 2);
-    c.fill();
-    if (stroke) {
-      c.strokeStyle = stroke;
+    if (kind === "mine" || kind === "pending") {
+      const g = c.createLinearGradient(0, yHi, 0, yHi + h);
+      g.addColorStop(0, SOL_PURPLE);
+      g.addColorStop(1, SOL_GREEN);
+      c.fillStyle = g;
+      c.fill();
+      if (kind === "pending") {
+        c.setLineDash([3, 3]);
+        c.strokeStyle = th.accent;
+        c.lineWidth = 1.5;
+        c.stroke();
+        c.setLineDash([]);
+      }
+    } else if (kind === "draft" || kind === "bad") {
+      c.fillStyle = kind === "bad" ? "rgba(214, 69, 61, 0.12)" : th.accentSoft;
+      c.fill();
+      c.setLineDash([3, 3]);
+      c.strokeStyle = kind === "bad" ? th.lose : th.accent;
       c.lineWidth = 1.5;
       c.stroke();
-    }
-    roundRect(c, x - bw / 2 - 2, yLo, bw + 4, cap, 2);
-    c.fill();
-    if (stroke) {
-      c.stroke();
-      c.globalAlpha = alpha * 0.8;
-      c.setLineDash([3, 3]);
-      c.beginPath();
-      c.moveTo(x - bw / 2, yHi);
-      c.lineTo(x - bw / 2, yLo);
-      c.moveTo(x + bw / 2, yHi);
-      c.lineTo(x + bw / 2, yLo);
-      c.stroke();
       c.setLineDash([]);
+    } else {
+      c.fillStyle = kind === "won" ? th.win : kind === "lost" ? th.faint : th.crowd;
+      c.fill();
     }
     c.globalAlpha = 1;
   }
 
+  /** A small green tick over a gate the price threaded. */
+  private tick(x: number, y: number) {
+    const c = this.ctx;
+    c.beginPath();
+    c.arc(x, y, 7, 0, Math.PI * 2);
+    c.fillStyle = this.theme.win;
+    c.fill();
+    c.beginPath();
+    c.moveTo(x - 3, y);
+    c.lineTo(x - 0.8, y + 2.3);
+    c.lineTo(x + 3.4, y - 2.2);
+    c.strokeStyle = "#fff";
+    c.lineWidth = 1.7;
+    c.lineCap = "round";
+    c.stroke();
+    c.lineCap = "butt";
+  }
+
   private drawGates(r: RoundView, now: number) {
-    const th = this.theme;
     const scored = r.phase === "scoring" || r.phase === "paying";
     const mine: Gate[] = [];
     for (const g of r.crowd) {
@@ -437,14 +500,22 @@ export class Board {
       const x = this.xAt(r.start + g.tick);
       if (x < -20 || x > this.w + 20) continue;
       const passed = now >= r.start + g.tick;
-      const color = scored ? (g.threaded ? th.win : th.faint) : th.honeyDeep;
-      this.gateShape(x, g.lo, g.hi, color, null, scored && !g.threaded ? 0.35 : passed ? 0.55 : 0.75);
+      if (scored) this.gateShape(x, g.lo, g.hi, g.threaded ? "won" : "lost", g.threaded ? 0.8 : 0.35);
+      else this.gateShape(x, g.lo, g.hi, "crowd", passed ? 0.5 : 0.9);
     }
     for (const g of mine) {
       const x = this.xAt(r.start + g.tick);
-      const color = scored ? (g.threaded ? th.win : th.faint) : th.honey;
-      this.gateShape(x, g.lo, g.hi, color, th.ink, 1, true);
-      if (g.chanceBps <= this.cfg.rules.queenMaxBps) this.tag(x, this.yAt(g.hi) - 30, "queen");
+      const queen = g.chanceBps <= this.cfg.rules.queenMaxBps;
+      if (scored && !g.threaded) {
+        this.gateShape(x, g.lo, g.hi, "mine", 0.3);
+        continue;
+      }
+      this.gateShape(x, g.lo, g.hi, "mine");
+      if (scored) this.tick(x, this.yAt(g.hi) - 12);
+      else if (now < r.start + g.tick) {
+        const pct = g.chanceBps / 100;
+        this.tag(x + 12, this.yAt(g.hi), `${queen ? "Queen" : "You"} · ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, queen ? "ink" : "accent", "right");
+      }
     }
   }
 
@@ -453,7 +524,7 @@ export class Board {
     for (const p of this.pending) {
       const r = this.state?.rounds.find((x) => x.roundId === p.roundId);
       if (!r) continue;
-      this.gateShape(this.xAt(r.start + p.tick), p.lo, p.hi, this.theme.honey, this.theme.ink, 0.5, true);
+      this.gateShape(this.xAt(r.start + p.tick), p.lo, p.hi, "pending", 0.5);
     }
   }
 
@@ -463,43 +534,31 @@ export class Board {
     if (!d || !s) return;
     const r = s.rounds.find((x) => x.roundId === d.roundId);
     if (!r) return;
-    const th = this.theme;
     const x = this.xAt(r.start + d.tick);
-    this.gateShape(x, d.lo, d.hi, d.ok ? th.honey : th.lose, th.ink, 0.95, true);
+    this.gateShape(x, d.lo, d.hi, d.ok ? "draft" : "bad");
     const pct = d.chance / 100;
-    const text = d.ok ? `${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% chance · second ${d.tick}` : d.why;
-    this.tag(x, this.yAt(d.hi) - 34, text, d.ok && d.chance <= this.cfg.rules.queenMaxBps ? "queen gate · " : "");
+    const queen = d.ok && d.chance <= this.cfg.rules.queenMaxBps;
+    const text = d.ok ? `${queen ? "Queen gate · " : ""}${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% chance · second ${d.tick}` : d.why;
+    this.tag(x, this.yAt(d.hi) - 34, text, d.ok ? "accent" : "bad", "center");
     void now;
   }
 
-  private tag(x: number, y: number, text: string, prefix = "") {
+  private tag(x: number, y: number, text: string, kind: "accent" | "ink" | "bad", align: "center" | "right") {
     const c = this.ctx;
     const th = this.theme;
-    const full = prefix + text;
-    c.font = "700 12px Nunito, system-ui, sans-serif";
-    const w = c.measureText(full).width + 14;
-    const tx = Math.min(this.w - w - 4, Math.max(4, x - w / 2));
-    const ty = Math.max(34, y - 12);
-    c.fillStyle = th.ink;
-    roundRect(c, tx, ty, w, 22, 7);
+    c.font = `600 12px ${SANS}`;
+    const w = c.measureText(text).width + 16;
+    const want = align === "center" ? x - w / 2 : x;
+    const tx = Math.min(this.w - w - 4, Math.max(4, want));
+    const ty = Math.max(40, y - 11);
+    c.fillStyle = kind === "accent" ? th.accent : kind === "bad" ? th.lose : th.ink;
+    roundRect(c, tx, ty, w, 22, 6);
     c.fill();
-    c.fillStyle = th.honeyLt;
+    c.fillStyle = "#fff";
     c.textAlign = "left";
     c.textBaseline = "middle";
-    c.fillText(full, tx + 7, ty + 11.5);
+    c.fillText(text, tx + 8, ty + 11.5);
   }
-}
-
-function hex(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  c.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 3) * i + Math.PI / 6;
-    const px = x + r * Math.cos(a);
-    const py = y + r * Math.sin(a);
-    if (i) c.lineTo(px, py);
-    else c.moveTo(px, py);
-  }
-  c.closePath();
 }
 
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
