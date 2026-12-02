@@ -1,0 +1,14 @@
+{
+  "network": "devnet",
+  "programId": "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU",
+  "base": "https://rpc.magicblock.app/devnet",
+  "er": "https://devnet-eu.magicblock.app",
+  "validator": "MEUGGrYPxKk17hCr7wpT6s8dtNokZj5U2L57vjYMS8e",
+  "mint": "DNUFJVZND6VNsWDTf3SwXrfdrqo5BvX7FWNxGriyew8f",
+  "decimals": 6,
+  "feed": "ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu",
+  "arena": "CmUpgDpCgYYHJtx2HNu5ahQHLGpvF8FFdSrTcvvLjHN3",
+  "ledger": "6cVfXPa8m1JmMU83MXvqUFYikCaNFVRS9nrzC9fWozbt",
+  "vault": "B53Fvkz5MGqjfzJvxoXNzQQSANBnTKTFoEKxRPViPVvN",
+  "createdAt": "2026-12-02T03:46:47.468Z"
+}
