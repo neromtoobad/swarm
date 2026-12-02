@@ -43,6 +43,15 @@
 <div class="wrap">
   <main>
     <canvas id="board" aria-label="Game board: time left to right, SOL price up and down"></canvas>
+    <div class="welcome" id="welcome" hidden>
+      <h2>Call where SOL goes next</h2>
+      <p>Drag a gate onto the board ahead of the live price. If the price passes through it, you win a share of the round's pot.</p>
+      <div class="cta">
+        <button class="btn accent" id="playGuest" type="button">Play free as guest</button>
+        <button class="btn ghost" id="playWallet" type="button">Use a wallet</button>
+      </div>
+      <p class="fine"><span>Devnet test money, no sign-up</span><button class="skip" id="justWatch" type="button">Just watch</button></p>
+    </div>
     <div id="hint" role="status"></div>
     <div id="toast" role="status"></div>
   </main>
@@ -64,12 +73,16 @@
       <div class="card stake">
         <small>Stake per gate</small>
         <div class="chips" role="radiogroup" aria-label="Stake per gate">
-          <button class="chip" data-stake="500000" type="button">$0.50</button>
-          <button class="chip on" data-stake="1000000" type="button">$1</button>
-          <button class="chip" data-stake="2000000" type="button">$2</button>
-          <button class="chip" data-stake="5000000" type="button">$5</button>
+          <button class="chip" data-stake="500000" type="button">$0.50<span class="key">1</span></button>
+          <button class="chip on" data-stake="1000000" type="button">$1<span class="key">2</span></button>
+          <button class="chip" data-stake="2000000" type="button">$2<span class="key">3</span></button>
+          <button class="chip" data-stake="5000000" type="button">$5<span class="key">4</span></button>
         </div>
       </div>
+    </div>
+    <div class="card feed">
+      <div class="feed-head"><small>Last rounds</small><a href="/stats">All stats</a></div>
+      <ol id="feed"><li class="empty">Results show here as rounds settle</li></ol>
     </div>
     <div class="credits">
       <a id="programLink" href="#" target="_blank" rel="noopener"><svg class="solmark"><use href="#sol" /></svg><span>Every gate, score and payout is a <b>Solana</b> transaction</span></a>

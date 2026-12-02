@@ -112,6 +112,36 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .credits .solmark, .ico { width: 14px; height: 14px; flex: none; }
 .ico { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 
+/* ---- first visit: the welcome card on the board ---- */
+.welcome { position: absolute; left: 16px; bottom: 16px; width: min(380px, calc(100% - 32px)); background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 12px 40px rgba(20, 18, 26, 0.1); display: grid; gap: 10px; }
+.welcome[hidden] { display: none; }
+.welcome:not([hidden]) ~ #hint { display: none; }
+.welcome h2 { margin: 0; font: 600 19px/1.2 Geist, sans-serif; letter-spacing: -0.3px; }
+.welcome p { margin: 0; color: var(--muted); font-size: 13px; }
+.welcome .cta { display: flex; gap: 8px; margin-top: 2px; }
+.welcome .cta .btn { flex: 1; padding: 10px 14px; }
+.welcome .fine { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--faint); }
+.skip { border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px; }
+.skip:hover { color: var(--ink); }
+
+/* ---- the results feed ---- */
+.feed { padding: 14px 16px; min-height: 0; overflow: hidden; }
+.feed-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.feed-head a { font-size: 12px; color: var(--accent-ink); text-decoration: none; }
+.feed-head a:hover { text-decoration: underline; }
+.feed ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.feed li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--hair); font-size: 12px; color: var(--muted); }
+.feed li:first-child { border-top: 0; }
+.feed li.empty { display: block; color: var(--faint); }
+.feed li .id { font: 400 11px "Geist Mono", monospace; color: var(--faint); }
+.feed li .paid { font: 500 12px "Geist Mono", monospace; color: var(--win); }
+.feed li .paid.none { color: var(--faint); }
+.feed li.new { animation: slidein 0.5s var(--ease); }
+@keyframes slidein { from { opacity: 0; transform: translateY(-6px); background: var(--accent-soft); } }
+.chips .key { display: none; }
+@media (hover: hover) and (min-width: 761px) { .chip { position: relative; } .chip .key { display: block; position: absolute; top: 2px; right: 4px; font: 400 9px "Geist Mono", monospace; color: var(--faint); } .chip.on .key { color: rgba(255, 255, 255, 0.7); } }
+
 /* ---- sheet ---- */
 dialog { border: 1px solid var(--line); border-radius: 20px; padding: 0; background: var(--card); color: var(--ink); box-shadow: 0 24px 64px rgba(20, 18, 26, 0.18); width: min(440px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
@@ -159,5 +189,7 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   .stake { padding: 0; border: 0; background: none; }
   .stake small { display: none; }
   .chip { padding: 10px 0; font-size: 14px; }
-  .credits { display: none; }
+  .credits, .feed { display: none; }
+  .welcome { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 14px; }
+  .welcome h2 { font-size: 17px; }
 }

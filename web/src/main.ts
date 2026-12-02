@@ -23,6 +23,9 @@ let state: State | null = null;
 let lastWon = -1;
 let balanceOnRollup = 0;
 let bal: Balance | null = null;
+let watching = false; // closed the welcome card to just watch
+let restored = false; // a returning player is reconnected before the welcome card can show
+let feedTop = -1;
 
 // ---- feedback -------------------------------------------------------------------
 
@@ -346,12 +349,13 @@ function render() {
     $("jackLabel").parentElement?.classList.toggle("rush", !!next);
   }
   $("balance").textContent = player && joined ? usd(balanceOnRollup) : "–";
+  $("welcome").hidden = !restored || !!player || watching;
   if (!$("hint").dataset.busy) restingHint();
 }
 
 async function pollState() {
   try {
-    state = await api.state(player?.pubkey);
+    state = await api.state(player?.pubkey, !board.hasPast);
     board.push(state);
     const me = state.me;
     if (me) {
@@ -370,6 +374,27 @@ async function pollState() {
     render();
   } catch {
     /* the next poll will try again */
+  }
+}
+
+type RoundResult = { roundId: number; gates: number; threaded: number; winnersPool: number; queensPool: number; closing: number; void: boolean };
+async function pollFeed() {
+  try {
+    const s = (await api.stats()) as { recentRounds?: RoundResult[] };
+    const list = (s.recentRounds ?? []).slice(0, 6);
+    if (!list.length) return;
+    const top = list[0].roundId;
+    $("feed").innerHTML = list
+      .map((r) => {
+        const paid = r.winnersPool + r.queensPool;
+        const what = r.void ? "Void, stakes refunded" : r.gates ? `${r.threaded} of ${r.gates} gate${r.gates === 1 ? "" : "s"} threaded` : "No gates";
+        const sol = r.closing ? ` · SOL $${(r.closing / 1e8).toFixed(2)}` : "";
+        return `<li class="${feedTop >= 0 && r.roundId > feedTop ? "new" : ""}"><span class="id">#${String(r.roundId).slice(-3)}</span><span>${what}${sol}</span><span class="paid${paid ? "" : " none"}">${paid ? usd(paid) : "–"}</span></li>`;
+      })
+      .join("");
+    feedTop = top;
+  } catch {
+    /* next time */
   }
 }
 
@@ -416,6 +441,22 @@ async function main() {
 
   $("who").addEventListener("click", () => (player ? showAccount() : showConnect()));
   $("how").addEventListener("click", showHow);
+  $<HTMLButtonElement>("playGuest").hidden = !cfg.faucet;
+  $("playGuest").addEventListener("click", () => {
+    rememberGuest();
+    void useplayer(guest());
+  });
+  $("playWallet").addEventListener("click", showConnect);
+  $("justWatch").addEventListener("click", () => {
+    watching = true;
+    render();
+  });
+  // 1–4 pick the stake
+  addEventListener("keydown", (e) => {
+    if (sheet().open || e.metaKey || e.ctrlKey || e.altKey) return;
+    const chip = document.querySelectorAll<HTMLButtonElement>(".chip")[Number(e.key) - 1];
+    if (chip) chip.click();
+  });
   $("collect").addEventListener("click", (e) => {
     e.stopPropagation();
     void collect();
@@ -432,17 +473,12 @@ async function main() {
   await pollState();
   setInterval(() => void pollState(), 400);
   setInterval(() => void pollBalance(), 3000);
+  void pollFeed();
+  setInterval(() => void pollFeed(), 4000);
   await restore();
+  restored = true;
+  render();
   void pollBalance();
-  try {
-    // ?intro=0 opens straight onto the board (links for judges, screenshots)
-    if (!localStorage.getItem("swarm.seenHow") && new URLSearchParams(location.search).get("intro") !== "0") {
-      localStorage.setItem("swarm.seenHow", "1");
-      if (!player) showHow();
-    }
-  } catch {
-    /* no storage: skip the intro */
-  }
 }
 
 void main();
