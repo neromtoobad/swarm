@@ -79,7 +79,7 @@ export function serve(port: number, d: ApiDeps): http.Server {
     },
   });
 
-  const state = (me: PublicKey | null) => {
+  const state = (me: PublicKey | null, withTrail = false) => {
     const s = d.snap;
     const bots = d.botKeys();
     const rounds = s.rounds
@@ -116,6 +116,8 @@ export function serve(port: number, d: ApiDeps): http.Server {
       minStake: s.ledger?.settings.minStake ?? 0,
       maxStake: s.ledger?.settings.maxStake ?? 0,
       rounds,
+      // ?trail=1: the last two minutes of prices, for the first load only
+      ...(withTrail ? { trail: s.trail.map((x) => ({ t: Math.round(x.t * 10) / 10, p: x.p })) } : {}),
       me: mine
         ? {
             player: mine.key.toBase58(),
@@ -209,7 +211,7 @@ export function serve(port: number, d: ApiDeps): http.Server {
       if (url.pathname === "/api/config") return json(res, 200, config());
       if (url.pathname === "/api/state") {
         const me = url.searchParams.get("me");
-        return json(res, 200, state(me ? new PublicKey(me) : null));
+        return json(res, 200, state(me ? new PublicKey(me) : null, url.searchParams.get("trail") === "1"));
       }
       if (url.pathname === "/api/stats") return json(res, 200, stats());
       if (url.pathname === "/api/health") return json(res, 200, await health());

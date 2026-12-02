@@ -58,6 +58,7 @@ export type State = {
   minStake: number;
   maxStake: number;
   rounds: RoundView[];
+  trail?: { t: number; p: number }[];
   me: Me | null;
 };
 
@@ -77,7 +78,12 @@ async function post<T>(path: string, data: unknown): Promise<T> {
 
 export const api = {
   config: () => get<Config>("/api/config"),
-  state: (me?: PublicKey) => get<State>(`/api/state${me ? `?me=${me.toBase58()}` : ""}`),
+  state: (me?: PublicKey, trail = false) => {
+    const q = new URLSearchParams();
+    if (me) q.set("me", me.toBase58());
+    if (trail) q.set("trail", "1");
+    return get<State>(`/api/state${q.size ? `?${q}` : ""}`);
+  },
   balance: (me: PublicKey) => get<Balance>(`/api/balance?me=${me.toBase58()}`),
   stats: () => get<Record<string, unknown>>("/api/stats"),
   startJoin: (user: PublicKey) => post<{ joined?: boolean; tx?: string }>("/api/join", { user: user.toBase58() }),

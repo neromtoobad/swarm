@@ -122,6 +122,8 @@ export class Snapshot {
   ledger: Ledger | null = null;
   price = 0;
   priceAt = 0;
+  /** the last two minutes of oracle prices, so a new visitor sees the line's past */
+  trail: { t: number; p: number }[] = [];
   at = 0;
   playersAt = 0;
   private offset = 0; // rollup clock minus local clock, in seconds
@@ -164,6 +166,9 @@ export class Snapshot {
     if (f) {
       this.price = Number(f.data.readBigInt64LE(FEED_PRICE_OFFSET));
       this.priceAt = this.now();
+      const last = this.trail[this.trail.length - 1];
+      if (!last || this.priceAt - last.t >= 0.5) this.trail.push({ t: this.priceAt, p: this.price });
+      while (this.trail.length && this.trail[0].t < this.priceAt - 120) this.trail.shift();
     }
     this.at = Date.now();
   }
