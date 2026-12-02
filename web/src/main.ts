@@ -3,7 +3,7 @@ import "./shim.js";
 import { Keypair, LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
 import { Board, type Draft } from "./board.js";
 import { isMuted, setMuted, sfx, unlock } from "./sound.js";
-import { api, Chain, type Balance, type Config, type State } from "./net.js";
+import { api, Chain, type Balance, type Config, type ShareWin, type State } from "./net.js";
 import {
   connectWallet, dropSession, guest, lastWallet, loadSession, onWalletsChange, rememberGuest, saveSession, walletsAvailable,
   type Player, type Session,
@@ -102,6 +102,50 @@ function restingHint() {
   if (!player) h.innerHTML = "<b>Press Connect</b> to play. The board is live: SOL's price from the MagicBlock rollup";
   else if (!joined) h.innerHTML = "<b>Join</b> to get your stake onto the rollup";
   else h.innerHTML = "Press ahead of the price inside an <b>open</b> round, drag to size the gap, let go to place";
+}
+
+// ---- share a win -----------------------------------------------------------------
+
+let shareTimer = 0;
+let shownWinId = "";
+/** After a payout, ask the keeper for the sealed card of that win and offer it for 30 s. */
+async function offerShare(tries = 4) {
+  if (!player) return;
+  const win = (await api.wins(player.pubkey).catch(() => ({ wins: [] as ShareWin[] }))).wins[0];
+  if (!win || win.id === shownWinId) {
+    if (tries > 1) setTimeout(() => void offerShare(tries - 1), 1500);
+    return;
+  }
+  shownWinId = win.id;
+  const pill = $<HTMLButtonElement>("shareWin");
+  pill.hidden = false;
+  pill.onclick = () => showShare(win);
+  clearTimeout(shareTimer);
+  shareTimer = window.setTimeout(() => (pill.hidden = true), 30_000);
+}
+
+const chance = (bps: number) => (bps < 1000 ? (bps / 100).toFixed(1) : String(Math.round(bps / 100))) + "%";
+
+function showShare(w: ShareWin) {
+  const link = `${location.origin}/w/${w.id}`;
+  const text = `Threaded a ${chance(w.chanceBps)} gate on SWARM and took ${usd(w.amount)} from the pot. 20-second SOL rounds, players against players, paid on Solana.`;
+  const x = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(link)}`;
+  const blink = `https://dial.to/?action=${encodeURIComponent(`solana-action:${location.origin}/api/actions/join/${w.id}`)}&cluster=devnet`;
+  openSheet(
+    `<h2>+${usd(w.amount)} on a ${chance(w.chanceBps)} gate</h2>
+    <img class="share-card" src="/card/${w.id}.png" alt="Your win card" width="1200" height="630" />
+    <div class="row"><a class="btn accent" href="${x}" target="_blank" rel="noopener">Post on X</a><button class="btn ghost" type="button" data-copy>Copy link</button>${"share" in navigator ? '<button class="btn ghost" type="button" data-native>Share…</button>' : ""}</div>
+    <p class="note">The link shows this card. Opened as a <a href="${blink}" target="_blank" rel="noopener">Blink</a>, it has a Join button: a friend joins SWARM with one wallet signature and gets 100 test USDC on the rollup (devnet).</p>`,
+    (root) => {
+      root.querySelector<HTMLButtonElement>("[data-copy]")!.onclick = async (e) => {
+        await navigator.clipboard.writeText(link).catch(() => undefined);
+        (e.currentTarget as HTMLButtonElement).textContent = "Copied";
+        sfx.click();
+      };
+      const native = root.querySelector<HTMLButtonElement>("[data-native]");
+      if (native) native.onclick = () => void navigator.share({ title: "SWARM", text, url: link }).catch(() => undefined);
+    },
+  );
 }
 
 // ---- sheet ----------------------------------------------------------------------
@@ -427,6 +471,7 @@ async function pollState() {
         board.payout(won / 1e6);
         $("winCard").classList.add("pop");
         setTimeout(() => $("winCard").classList.remove("pop"), 500);
+        setTimeout(() => void offerShare(), 1500);
       }
       lastWon = me.record.won;
       if (lastStreak >= 0 && me.streak > lastStreak && me.streak >= 2) {

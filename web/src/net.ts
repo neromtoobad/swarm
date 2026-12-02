@@ -86,9 +86,13 @@ export const api = {
   },
   balance: (me: PublicKey) => get<Balance>(`/api/balance?me=${me.toBase58()}`),
   stats: () => get<Record<string, unknown>>("/api/stats"),
+  wins: (me: PublicKey) => get<{ wins: ShareWin[] }>(`/api/wins?player=${me.toBase58()}`),
   startJoin: (user: PublicKey) => post<{ joined?: boolean; tx?: string }>("/api/join", { user: user.toBase58() }),
   finishJoin: (user: PublicKey, signed: string) => post<{ joined: boolean; signature: string }>("/api/join", { user: user.toBase58(), signed }),
 };
+
+/** A paid win with its sealed card id (keeper/src/wins.ts). */
+export type ShareWin = { id: string; roundId: number; amount: number; chanceBps: number; tick: number; stake: number; price: number; threaded: number };
 
 export const SESSION_PROGRAM_ID = new PublicKey("KeyspM2ssCJbqUhQ4k7sveSiY4WjnYsrXkC8oDbwde5");
 const CREATE_SESSION_V2 = Buffer.from([223, 233, 108, 7, 65, 194, 235, 38]);
