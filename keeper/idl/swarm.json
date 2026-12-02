@@ -1,0 +1,3182 @@
+{
+  "address": "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU",
+  "metadata": {
+    "name": "swarm",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "SWARM: draw a gate ahead of the SOL price; every gate the price threads shares the pot. Runs on a MagicBlock ephemeral rollup."
+  },
+  "instructions": [
+    {
+      "name": "claim",
+      "docs": [
+        "Moves the player's winnings and refunds to their token account."
+      ],
+      "discriminator": [
+        62,
+        198,
+        214,
+        193,
+        213,
+        159,
+        108,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "user"
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_tokens",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "session_token",
+          "optional": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_arena",
+      "docs": [
+        "Creates an arena for one token and one price feed, seeds the jackpot,",
+        "and moves the arena's tokens into rollup custody.",
+        "Remaining account 0 (optional): the rollup validator to pin to."
+      ],
+      "discriminator": [
+        174,
+        236,
+        45,
+        61,
+        197,
+        215,
+        149,
+        169
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "arena",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              },
+              {
+                "kind": "arg",
+                "path": "price_feed"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "The arena's own token account on the base layer."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "arena"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "admin_tokens",
+          "writable": true
+        },
+        {
+          "name": "arena_eata",
+          "writable": true
+        },
+        {
+          "name": "arena_eata_buffer",
+          "writable": true
+        },
+        {
+          "name": "arena_eata_record",
+          "writable": true
+        },
+        {
+          "name": "arena_eata_metadata",
+          "writable": true
+        },
+        {
+          "name": "mint_vault",
+          "writable": true
+        },
+        {
+          "name": "mint_vault_eata",
+          "writable": true
+        },
+        {
+          "name": "mint_vault_ata",
+          "writable": true
+        },
+        {
+          "name": "mint_vault_eata_buffer",
+          "writable": true
+        },
+        {
+          "name": "mint_vault_eata_record",
+          "writable": true
+        },
+        {
+          "name": "mint_vault_eata_metadata",
+          "writable": true
+        },
+        {
+          "name": "ephemeral_token_program",
+          "address": "SPLxh1LVZzEkX99H6rqYizhytLWPZVV296zyYDPagv2"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "price_feed",
+          "type": "pubkey"
+        },
+        {
+          "name": "price_feed_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "round_secs",
+          "type": "u32"
+        },
+        {
+          "name": "lock_secs",
+          "type": "u32"
+        },
+        {
+          "name": "settings",
+          "type": {
+            "defined": {
+              "name": "Settings"
+            }
+          }
+        },
+        {
+          "name": "seed_jackpot",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "create_player",
+      "docs": [
+        "Creates a player's account: one hand per ring slot, reused round after round."
+      ],
+      "discriminator": [
+        19,
+        178,
+        189,
+        216,
+        159,
+        134,
+        0,
+        192
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "user"
+        },
+        {
+          "name": "arena"
+        },
+        {
+          "name": "player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_round",
+      "docs": [
+        "Creates one slot of the round ring. Admin only; call for slots `0..RING`."
+      ],
+      "discriminator": [
+        229,
+        218,
+        236,
+        169,
+        231,
+        80,
+        134,
+        112
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena"
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "slot",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "delegate_ledger",
+      "discriminator": [
+        159,
+        3,
+        197,
+        64,
+        7,
+        12,
+        101,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena"
+        },
+        {
+          "name": "buffer_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ledger"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                24,
+                149,
+                181,
+                140,
+                172,
+                170,
+                137,
+                5,
+                237,
+                106,
+                17,
+                251,
+                244,
+                37,
+                106,
+                86,
+                182,
+                207,
+                43,
+                6,
+                223,
+                62,
+                13,
+                78,
+                11,
+                205,
+                167,
+                212,
+                230,
+                166,
+                63,
+                163
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ledger"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ledger"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_program",
+          "address": "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "delegate_player",
+      "discriminator": [
+        235,
+        159,
+        245,
+        102,
+        161,
+        199,
+        254,
+        89
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "user",
+          "signer": true
+        },
+        {
+          "name": "arena"
+        },
+        {
+          "name": "buffer_player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                24,
+                149,
+                181,
+                140,
+                172,
+                170,
+                137,
+                5,
+                237,
+                106,
+                17,
+                251,
+                244,
+                37,
+                106,
+                86,
+                182,
+                207,
+                43,
+                6,
+                223,
+                62,
+                13,
+                78,
+                11,
+                205,
+                167,
+                212,
+                230,
+                166,
+                63,
+                163
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_program",
+          "address": "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "delegate_round",
+      "discriminator": [
+        4,
+        60,
+        37,
+        224,
+        19,
+        130,
+        106,
+        111
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena"
+        },
+        {
+          "name": "buffer_round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "round"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                24,
+                149,
+                181,
+                140,
+                172,
+                170,
+                137,
+                5,
+                237,
+                106,
+                17,
+                251,
+                244,
+                37,
+                106,
+                86,
+                182,
+                207,
+                43,
+                6,
+                223,
+                62,
+                13,
+                78,
+                11,
+                205,
+                167,
+                212,
+                230,
+                166,
+                63,
+                163
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "round"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "round"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "owner_program",
+          "address": "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "slot",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "open_round",
+      "docs": [
+        "Puts an upcoming round into its ring slot."
+      ],
+      "discriminator": [
+        66,
+        235,
+        123,
+        240,
+        8,
+        35,
+        185,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "pay",
+      "docs": [
+        "Credits each scored player their share and updates streaks.",
+        "Remaining accounts: Player accounts. After the last one, rounding dust",
+        "goes to the jackpot and the slot is free again."
+      ],
+      "discriminator": [
+        119,
+        18,
+        216,
+        65,
+        192,
+        117,
+        122,
+        220
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "place_gate",
+      "docs": [
+        "Places a gate: the price range `[lo, hi]` at second `tick` of round",
+        "`round_id`, staking `stake`. Its chance is fixed now, from the oracle",
+        "price and the posted volatility."
+      ],
+      "discriminator": [
+        220,
+        206,
+        7,
+        214,
+        3,
+        87,
+        99,
+        176
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "user"
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_tokens",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "price_feed"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "session_token",
+          "optional": true
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        },
+        {
+          "name": "tick",
+          "type": "u8"
+        },
+        {
+          "name": "lo",
+          "type": "i64"
+        },
+        {
+          "name": "hi",
+          "type": "i64"
+        },
+        {
+          "name": "stake",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "post_vol",
+      "docs": [
+        "The keeper posts the recent realised volatility, which prices new",
+        "gates. Each update can move it by at most a quarter."
+      ],
+      "discriminator": [
+        173,
+        168,
+        32,
+        173,
+        253,
+        162,
+        161,
+        69
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "vol_bps",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "process_undelegation",
+      "discriminator": [
+        196,
+        28,
+        41,
+        206,
+        48,
+        37,
+        51,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "base_account",
+          "writable": true
+        },
+        {
+          "name": "buffer",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  110,
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  101,
+                  45,
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "base_account"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                181,
+                183,
+                0,
+                225,
+                242,
+                87,
+                58,
+                192,
+                204,
+                6,
+                34,
+                1,
+                52,
+                74,
+                207,
+                151,
+                184,
+                53,
+                6,
+                235,
+                140,
+                229,
+                25,
+                152,
+                204,
+                98,
+                126,
+                24,
+                147,
+                128,
+                167,
+                62
+              ]
+            }
+          }
+        },
+        {
+          "name": "payer",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_seeds",
+          "type": {
+            "vec": "bytes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pull_out",
+      "docs": [
+        "Pulls gate `index` out before lock, returning 90% of its stake."
+      ],
+      "discriminator": [
+        41,
+        66,
+        130,
+        195,
+        21,
+        88,
+        77,
+        148
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "user"
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_tokens",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "price_feed"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "session_token",
+          "optional": true
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        },
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "record",
+      "docs": [
+        "Records the oracle price for every second of the round that has come",
+        "due. Keeper only. A second recorded more than `RECORD_GRACE_SECS` late",
+        "voids the round, so nobody can pick when a price is taken."
+      ],
+      "discriminator": [
+        222,
+        57,
+        201,
+        216,
+        199,
+        90,
+        247,
+        136
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "price_feed"
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "refund",
+      "docs": [
+        "Refunds every stake of a void round in full, as credit.",
+        "Remaining accounts: Player accounts."
+      ],
+      "discriminator": [
+        2,
+        96,
+        183,
+        251,
+        63,
+        208,
+        46,
+        46
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "score",
+      "docs": [
+        "Marks which gates were threaded. Remaining accounts: Player accounts.",
+        "Once every player in the round is scored, the round is split."
+      ],
+      "discriminator": [
+        142,
+        67,
+        127,
+        112,
+        219,
+        69,
+        13,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "undelegate_player",
+      "docs": [
+        "Commits a player account back to the base layer (on the rollup)."
+      ],
+      "discriminator": [
+        230,
+        242,
+        176,
+        199,
+        120,
+        26,
+        119,
+        243
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "user",
+          "signer": true
+        },
+        {
+          "name": "arena"
+        },
+        {
+          "name": "player",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_settings",
+      "docs": [
+        "Pause, change the keeper, the stake limits or the rake (bounded)."
+      ],
+      "discriminator": [
+        81,
+        166,
+        51,
+        213,
+        158,
+        84,
+        157,
+        108
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "settings",
+          "type": {
+            "defined": {
+              "name": "Settings"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "void_missed",
+      "docs": [
+        "Voids a round whose price wasn't recorded in time, so stakes are",
+        "refunded even if the keeper is down."
+      ],
+      "discriminator": [
+        149,
+        75,
+        105,
+        78,
+        231,
+        71,
+        112,
+        15
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_fees",
+      "docs": [
+        "Sends the fees earned so far to the admin's token account."
+      ],
+      "discriminator": [
+        198,
+        212,
+        171,
+        109,
+        144,
+        215,
+        174,
+        89
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.mint",
+                "account": "Arena"
+              },
+              {
+                "kind": "account",
+                "path": "arena.price_feed",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "admin_tokens",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Arena",
+      "discriminator": [
+        243,
+        215,
+        44,
+        44,
+        231,
+        211,
+        232,
+        168
+      ]
+    },
+    {
+      "name": "Ledger",
+      "discriminator": [
+        43,
+        41,
+        21,
+        213,
+        180,
+        176,
+        95,
+        32
+      ]
+    },
+    {
+      "name": "Player",
+      "discriminator": [
+        205,
+        222,
+        112,
+        7,
+        165,
+        155,
+        206,
+        218
+      ]
+    },
+    {
+      "name": "Round",
+      "discriminator": [
+        87,
+        127,
+        165,
+        51,
+        73,
+        78,
+        116,
+        174
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "GatePlaced",
+      "discriminator": [
+        131,
+        12,
+        192,
+        115,
+        186,
+        223,
+        98,
+        127
+      ]
+    },
+    {
+      "name": "GatePulled",
+      "discriminator": [
+        116,
+        43,
+        19,
+        235,
+        183,
+        215,
+        252,
+        252
+      ]
+    },
+    {
+      "name": "Paid",
+      "discriminator": [
+        240,
+        193,
+        17,
+        238,
+        238,
+        210,
+        129,
+        235
+      ]
+    },
+    {
+      "name": "RoundSplit",
+      "discriminator": [
+        219,
+        0,
+        160,
+        27,
+        163,
+        126,
+        16,
+        22
+      ]
+    },
+    {
+      "name": "RoundVoided",
+      "discriminator": [
+        236,
+        16,
+        226,
+        252,
+        168,
+        201,
+        103,
+        69
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadSettings",
+      "msg": "Arena settings are out of bounds"
+    },
+    {
+      "code": 6001,
+      "name": "NotAdmin",
+      "msg": "Only the arena admin can do this"
+    },
+    {
+      "code": 6002,
+      "name": "NotKeeper",
+      "msg": "Only the keeper can do this"
+    },
+    {
+      "code": 6003,
+      "name": "Paused",
+      "msg": "The arena is paused: no new gates"
+    },
+    {
+      "code": 6004,
+      "name": "ZeroAmount",
+      "msg": "Amount must be above zero"
+    },
+    {
+      "code": 6005,
+      "name": "StakeOutOfRange",
+      "msg": "Stake is outside the arena's limits"
+    },
+    {
+      "code": 6006,
+      "name": "SlotBusy",
+      "msg": "This round slot is still in use"
+    },
+    {
+      "code": 6007,
+      "name": "CantOpen",
+      "msg": "That round can't be opened now"
+    },
+    {
+      "code": 6008,
+      "name": "WrongRound",
+      "msg": "Wrong round for this slot"
+    },
+    {
+      "code": 6009,
+      "name": "NotOpen",
+      "msg": "The round isn't open"
+    },
+    {
+      "code": 6010,
+      "name": "Locked",
+      "msg": "The round has locked: no more changes"
+    },
+    {
+      "code": 6011,
+      "name": "NotScoring",
+      "msg": "The round isn't being scored"
+    },
+    {
+      "code": 6012,
+      "name": "NotPaying",
+      "msg": "The round isn't paying out"
+    },
+    {
+      "code": 6013,
+      "name": "NotVoid",
+      "msg": "The round isn't void"
+    },
+    {
+      "code": 6014,
+      "name": "BadGate",
+      "msg": "A gate needs a second inside the round and a top above its bottom"
+    },
+    {
+      "code": 6015,
+      "name": "GateTooFar",
+      "msg": "A gate must sit within 5% of the current price"
+    },
+    {
+      "code": 6016,
+      "name": "GateTooSafe",
+      "msg": "That gate is too likely to be threaded"
+    },
+    {
+      "code": 6017,
+      "name": "HandFull",
+      "msg": "You already hold the most gates allowed in this round"
+    },
+    {
+      "code": 6018,
+      "name": "HandBusy",
+      "msg": "Your hand for this slot belongs to an unsettled round"
+    },
+    {
+      "code": 6019,
+      "name": "NoSuchGate",
+      "msg": "No such gate"
+    },
+    {
+      "code": 6020,
+      "name": "VolStale",
+      "msg": "Volatility hasn't been posted recently"
+    },
+    {
+      "code": 6021,
+      "name": "VolOutOfRange",
+      "msg": "Volatility is out of bounds"
+    },
+    {
+      "code": 6022,
+      "name": "WrongFeed",
+      "msg": "Wrong price feed"
+    },
+    {
+      "code": 6023,
+      "name": "WrongArena",
+      "msg": "Wrong arena"
+    },
+    {
+      "code": 6024,
+      "name": "WrongVault",
+      "msg": "Wrong vault"
+    },
+    {
+      "code": 6025,
+      "name": "WrongOwner",
+      "msg": "Token account has the wrong owner"
+    },
+    {
+      "code": 6026,
+      "name": "WrongMint",
+      "msg": "Token account has the wrong mint"
+    },
+    {
+      "code": 6027,
+      "name": "NotApproved",
+      "msg": "The arena isn't approved to spend this stake from the token account"
+    },
+    {
+      "code": 6028,
+      "name": "WrongEphemeralAta",
+      "msg": "Wrong ephemeral token account"
+    },
+    {
+      "code": 6029,
+      "name": "WrongDelegationPda",
+      "msg": "Wrong delegation account"
+    },
+    {
+      "code": 6030,
+      "name": "NothingToClaim",
+      "msg": "Nothing to claim"
+    },
+    {
+      "code": 6031,
+      "name": "NoFees",
+      "msg": "Nothing to withdraw"
+    },
+    {
+      "code": 6032,
+      "name": "Overflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "Arena",
+      "docs": [
+        "One arena per token and price feed. Created on the base layer and never",
+        "delegated, so its fields are fixed after creation. Everything that changes",
+        "lives in the delegated `Ledger`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "price_feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "price_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "vault",
+            "docs": [
+              "The arena's own token account: every stake, pot, jackpot, fee and",
+              "unclaimed credit sits here."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "round_secs",
+            "type": "u32"
+          },
+          {
+            "name": "lock_secs",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Gate",
+      "docs": [
+        "A price range at one second of a round."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tick",
+            "type": "u8"
+          },
+          {
+            "name": "lo",
+            "type": "i64"
+          },
+          {
+            "name": "hi",
+            "type": "i64"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          },
+          {
+            "name": "chance_bps",
+            "docs": [
+              "The chance it had when placed, and its share weight."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          },
+          {
+            "name": "threaded",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GatePlaced",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "tick",
+            "type": "u8"
+          },
+          {
+            "name": "lo",
+            "type": "i64"
+          },
+          {
+            "name": "hi",
+            "type": "i64"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          },
+          {
+            "name": "chance_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GatePulled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "refund",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Hand",
+      "docs": [
+        "One player's gates in one round."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "stage",
+            "type": {
+              "defined": {
+                "name": "Stage"
+              }
+            }
+          },
+          {
+            "name": "count",
+            "type": "u8"
+          },
+          {
+            "name": "gates",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Gate"
+                  }
+                },
+                3
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ledger",
+      "docs": [
+        "The arena's moving parts, delegated to the rollup."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "arena",
+            "type": "pubkey"
+          },
+          {
+            "name": "settings",
+            "type": {
+              "defined": {
+                "name": "Settings"
+              }
+            }
+          },
+          {
+            "name": "jackpot",
+            "type": "u64"
+          },
+          {
+            "name": "fees",
+            "docs": [
+              "Fees earned and not yet withdrawn."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "vol_bps",
+            "docs": [
+              "The keeper's last annualised volatility, which prices new gates, and when it was posted."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "vol_at",
+            "type": "i64"
+          },
+          {
+            "name": "totals",
+            "type": {
+              "defined": {
+                "name": "Totals"
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Paid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "threaded",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Phase",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Idle"
+          },
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Scoring"
+          },
+          {
+            "name": "Paying"
+          },
+          {
+            "name": "Void"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Player",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "arena",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "hands",
+            "docs": [
+              "One hand per ring slot."
+            ],
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Hand"
+                  }
+                },
+                5
+              ]
+            }
+          },
+          {
+            "name": "streak",
+            "docs": [
+              "Rounds in a row with a threaded gate."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "credit",
+            "docs": [
+              "Winnings and refunds waiting to be claimed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "record",
+            "type": {
+              "defined": {
+                "name": "Record"
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Record",
+      "docs": [
+        "A player's lifetime numbers, for the leaderboard and stats."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "gates",
+            "type": "u64"
+          },
+          {
+            "name": "threaded",
+            "type": "u64"
+          },
+          {
+            "name": "staked",
+            "type": "u64"
+          },
+          {
+            "name": "won",
+            "type": "u64"
+          },
+          {
+            "name": "best_streak",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Round",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "arena",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot",
+            "type": "u8"
+          },
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "pot",
+            "type": "u64"
+          },
+          {
+            "name": "prices",
+            "docs": [
+              "The price recorded at each second of the round (index 1..=round_secs)."
+            ],
+            "type": {
+              "array": [
+                "i64",
+                32
+              ]
+            }
+          },
+          {
+            "name": "recorded",
+            "docs": [
+              "Bit k is set once second k is recorded."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "players",
+            "docs": [
+              "Players holding gates in this round, and how many have been scored and paid."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "scored",
+            "type": "u32"
+          },
+          {
+            "name": "settled",
+            "type": "u32"
+          },
+          {
+            "name": "gates",
+            "type": "u32"
+          },
+          {
+            "name": "threaded",
+            "type": "u32"
+          },
+          {
+            "name": "threaded_weight",
+            "type": "u64"
+          },
+          {
+            "name": "queen_weight",
+            "type": "u64"
+          },
+          {
+            "name": "winners_pool",
+            "docs": [
+              "The split, once scored."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "queens_pool",
+            "type": "u64"
+          },
+          {
+            "name": "paid_out",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundSplit",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "players",
+            "type": "u32"
+          },
+          {
+            "name": "gates",
+            "type": "u32"
+          },
+          {
+            "name": "threaded",
+            "type": "u32"
+          },
+          {
+            "name": "pot",
+            "type": "u64"
+          },
+          {
+            "name": "winners_pool",
+            "type": "u64"
+          },
+          {
+            "name": "queens_pool",
+            "type": "u64"
+          },
+          {
+            "name": "fee",
+            "type": "u64"
+          },
+          {
+            "name": "jackpot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundVoided",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "missed_tick",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SessionTokenV2",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "target_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "session_signer",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_payer",
+            "type": "pubkey"
+          },
+          {
+            "name": "valid_until",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Settings",
+      "docs": [
+        "Settings the admin can change."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "paused",
+            "docs": [
+              "No new gates while paused. Rounds in play still settle, and claims still work."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "keeper",
+            "docs": [
+              "The only key that may record prices and post volatility."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "min_stake",
+            "type": "u64"
+          },
+          {
+            "name": "max_stake",
+            "type": "u64"
+          },
+          {
+            "name": "rake_bps",
+            "docs": [
+              "Taken from every pot; `fee_bps` of the pot is the fee, the rest of the rake feeds the jackpot."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "fee_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Stage",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Empty"
+          },
+          {
+            "name": "Placed"
+          },
+          {
+            "name": "Scored"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Totals",
+      "docs": [
+        "Running totals for the arena, kept on chain so anyone can check the numbers."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "gates",
+            "type": "u64"
+          },
+          {
+            "name": "staked",
+            "type": "u64"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          },
+          {
+            "name": "rounds",
+            "type": "u64"
+          },
+          {
+            "name": "voided",
+            "type": "u64"
+          },
+          {
+            "name": "biggest_win",
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ]
+}

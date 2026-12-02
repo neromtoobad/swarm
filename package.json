@@ -1,0 +1,31 @@
+{
+  "name": "swarm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:program": "anchor build -- --arch v0 ; anchor idl build -o target/idl/swarm.json -t target/types/swarm.ts && cp target/idl/swarm.json keeper/idl/swarm.json",
+    "test:math": "cargo test -p swarm-math",
+    "test:program": "cargo test --manifest-path tests-magicsvm/Cargo.toml",
+    "arena": "tsx scripts/arena.ts",
+    "web:build": "esbuild web/src/main.ts --bundle --format=esm --platform=browser --target=es2020 --minify --sourcemap --outfile=web/app.js --define:global=globalThis",
+    "keeper": "npm run web:build && tsx keeper/src/main.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@magicblock-labs/ephemeral-rollups-sdk": "0.14.3",
+    "@magicblock-labs/gum-sdk": "^3.0.10",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "bn.js": "^5.2.2"
+  },
+  "devDependencies": {
+    "@types/bn.js": "^5.1.6",
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.10",
+    "tsx": "^4.19.2",
+    "typescript": "~5.8.3"
+  },
+  "license": "MIT",
+  "engines": { "node": ">=20" }
+}
