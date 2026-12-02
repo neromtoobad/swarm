@@ -141,6 +141,7 @@ aside > * { flex: none; }
 .feed li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--hair); font-size: 12px; color: var(--muted); white-space: nowrap; }
 .feed li:first-child { border-top: 0; }
 .feed li.empty { display: block; color: var(--faint); }
+.feed li.cut { display: none; }
 .feed li .id { font: 400 11px "Geist Mono", monospace; color: var(--faint); }
 .feed li .paid { font: 500 12px "Geist Mono", monospace; color: var(--win); }
 .feed li .paid.none { color: var(--faint); }

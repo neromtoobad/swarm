@@ -378,6 +378,17 @@ async function pollState() {
 }
 
 type RoundResult = { roundId: number; gates: number; threaded: number; winnersPool: number; queensPool: number; closing: number; void: boolean };
+/** On short windows the feed card shrinks: show only the rows that fit whole. */
+function fitFeed() {
+  const card = document.querySelector<HTMLElement>(".card.feed");
+  if (!card) return;
+  const rows = Array.from(card.querySelectorAll<HTMLElement>("#feed li"));
+  rows.forEach((li) => li.classList.remove("cut"));
+  const bottom = card.getBoundingClientRect().bottom - 10;
+  rows.forEach((li, i) => i > 0 && li.getBoundingClientRect().bottom > bottom && li.classList.add("cut"));
+}
+addEventListener("resize", fitFeed);
+
 async function pollFeed() {
   try {
     const s = (await api.stats()) as { recentRounds?: RoundResult[] };
@@ -393,6 +404,7 @@ async function pollFeed() {
       })
       .join("");
     feedTop = top;
+    fitFeed();
   } catch {
     /* next time */
   }
