@@ -6,7 +6,9 @@ import * as http from "node:http";
 import * as path from "node:path";
 import type { Program } from "@coral-xyz/anchor";
 import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
+import { decodeEphemeralAta } from "@magicblock-labs/ephemeral-rollups-sdk";
 import { ata, NETWORK, playerPda, ROOT, type ArenaFile } from "./chain.js";
+import { DELEGATION_PROGRAM_ID, ephemeralAta } from "./custody.js";
 import type { Crank } from "./crank.js";
 import { checkReturnedJoin, DEVNET_FAUCET_LAMPORTS, DEVNET_FAUCET_TOKENS, joinTx } from "./join.js";
 import * as pricing from "./pricing.js";
@@ -207,9 +209,19 @@ export function serve(port: number, d: ApiDeps): http.Server {
       if (url.pathname === "/api/stats") return json(res, 200, stats());
       if (url.pathname === "/api/health") return json(res, 200, await health());
       if (url.pathname === "/api/balance") {
+        // wallet: the player's own token account on the base layer
+        // rollup: what they can stake now (their ephemeral account, delegated)
+        // parked: tokens in their ephemeral account while it's back on the base layer, ready to withdraw or re-delegate
         const me = new PublicKey(url.searchParams.get("me") ?? "");
-        const [onBase, onRollup] = await Promise.all([tokenAmount(d.base, ata(mint, me)), tokenAmount(d.er, ata(mint, me))]);
-        return json(res, 200, { onBase, onRollup, sol: (await d.base.getBalance(me)) / 1e9 });
+        const [wallet, eata, sol] = await Promise.all([
+          tokenAmount(d.base, ata(mint, me)),
+          d.base.getAccountInfo(ephemeralAta(me, mint)),
+          d.base.getBalance(me),
+        ]);
+        const delegated = !!eata?.owner.equals(DELEGATION_PROGRAM_ID);
+        const rollup = delegated ? await tokenAmount(d.er, ata(mint, me)) : 0;
+        const parked = eata && !delegated ? Number(decodeEphemeralAta(eata).amount) : 0;
+        return json(res, 200, { wallet, rollup, parked, delegated, sol: sol / 1e9 });
       }
       if (url.pathname === "/api/join" && req.method === "POST") {
         const body = await readJson(req);
