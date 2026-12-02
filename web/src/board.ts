@@ -44,6 +44,7 @@ export class Board {
   private history: { t: number; p: number }[] = [];
   private camP = 0; // price at the board's middle, eased
   private ppu = 0; // pixels per price unit, eased
+  private tilt = 0; // the bee's heading, eased
   private drag: { x: number; y: number; roundId: number; tick: number; centre: number; half: number; moved: boolean } | null = null;
   state: State | null = null;
   offset = 0; // rollup time minus local time
@@ -402,26 +403,17 @@ export class Board {
     c.lineJoin = "round";
     c.stroke();
 
-    // the head: an ink dot in a breathing Solana-green halo
-    c.globalAlpha = 0.22 + Math.sin(ts / 260) * 0.06;
-    c.fillStyle = th.mint;
-    c.beginPath();
-    c.arc(hx, hy, 13, 0, Math.PI * 2);
-    c.fill();
-    c.globalAlpha = 1;
-    c.beginPath();
-    c.arc(hx, hy, 5.5, 0, Math.PI * 2);
-    c.fillStyle = th.ink;
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = th.card;
-    c.stroke();
+    // the head: the bee, flying the price, tilted with its climb or dive
+    const prev = pts[Math.max(0, pts.length - 5)];
+    const want = Math.max(-0.6, Math.min(0.6, Math.atan2(hy - this.yAt(prev.p), Math.max(8, hx - this.xAt(prev.t)))));
+    this.tilt += (want - this.tilt) * 0.12;
+    this.bee(hx, hy, this.tilt, ts);
 
     // price tag
     const label = fmtPrice(last.p, 0.01 * PRICE_UNIT);
     c.font = `500 12px ${MONO}`;
     const tw = c.measureText(label).width + 14;
-    const tx = Math.min(this.w - tw - 4, hx + 18);
+    const tx = Math.min(this.w - tw - 4, hx + 24);
     c.fillStyle = th.ink;
     roundRect(c, tx, hy - 12, tw, 24, 6);
     c.fill();
@@ -429,6 +421,78 @@ export class Board {
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.fillText(label, tx + 7, hy + 0.5);
+  }
+
+  /** The SWARM bee: honey body, ink stripes, flapping wings, facing forward in time. */
+  private bee(x: number, y: number, tilt: number, ts: number) {
+    const c = this.ctx;
+    const th = this.theme;
+    c.save();
+    c.translate(x, y + Math.sin(ts / 220) * 1.2);
+    c.rotate(tilt);
+    // soft Solana-green glow under it
+    c.globalAlpha = 0.2;
+    c.fillStyle = th.mint;
+    c.beginPath();
+    c.arc(0, 0, 16, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+    // wings, beating
+    const flap = 0.55 + 0.45 * Math.abs(Math.sin(ts / 45));
+    c.lineWidth = 1.2;
+    c.strokeStyle = th.ink;
+    for (const [wx, rot] of [[-3, -0.5], [2, -0.15]] as const) {
+      c.save();
+      c.translate(wx, -6);
+      c.rotate(rot);
+      c.scale(1, flap);
+      c.beginPath();
+      c.ellipse(0, -6, 4.5, 7, 0, 0, Math.PI * 2);
+      c.fillStyle = "rgba(255, 255, 255, 0.9)";
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    // stinger
+    c.beginPath();
+    c.moveTo(-10, -1.6);
+    c.lineTo(-15, 0);
+    c.lineTo(-10, 1.6);
+    c.closePath();
+    c.fillStyle = th.ink;
+    c.fill();
+    // body with two stripes
+    c.beginPath();
+    c.ellipse(0, 0, 11, 7.5, 0, 0, Math.PI * 2);
+    c.fillStyle = "#ffc531";
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = th.ink;
+    c.fillRect(-5.5, -8, 3, 16);
+    c.fillRect(0.5, -8, 3, 16);
+    c.restore();
+    c.lineWidth = 1.6;
+    c.stroke();
+    // head and eye
+    c.beginPath();
+    c.arc(10.5, -0.5, 4.8, 0, Math.PI * 2);
+    c.fillStyle = th.ink;
+    c.fill();
+    c.beginPath();
+    c.arc(12, -1.8, 1.4, 0, Math.PI * 2);
+    c.fillStyle = "#fff";
+    c.fill();
+    // antennae
+    c.beginPath();
+    c.moveTo(11, -5);
+    c.quadraticCurveTo(12, -10, 15.5, -10.5);
+    c.moveTo(9, -5);
+    c.quadraticCurveTo(8.5, -10, 11, -12);
+    c.lineWidth = 1.2;
+    c.strokeStyle = th.ink;
+    c.stroke();
+    c.restore();
   }
 
   /** A gate: a rounded bar spanning its price gap. The player's own are in Solana colours. */
