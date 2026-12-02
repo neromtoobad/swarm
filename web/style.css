@@ -94,12 +94,13 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .you .row { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .you .row + .row { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--hair); }
 .you .row.best { flex: 0 0 auto; }
-.you .row small { font-size: 12px; }
+.you .row small { font-size: 12px; white-space: nowrap; }
 .you .row b { font: 500 17px "Geist Mono", monospace; font-variant-numeric: tabular-nums; }
 .you .row span { display: inline-flex; align-items: center; gap: 8px; }
 .win b { color: var(--win); }
 .win.ready { cursor: pointer; }
 .win.ready small { color: var(--accent-ink); font-weight: 600; }
+.win.ready small::after { content: " ›"; }
 .win.pop b { display: inline-block; animation: pop 0.45s var(--ease); }
 @keyframes pop { 40% { transform: scale(1.1); } }
 .mini { display: none; font: 600 12px Geist, sans-serif; color: var(--accent-ink); background: var(--accent-soft); border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
@@ -109,7 +110,6 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .chip { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 0; font: 500 13px "Geist Mono", monospace; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
 .chip:hover { border-color: var(--faint); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.gap-label { margin: 12px 0 8px; }
 .btn.icon { padding: 7px 9px; display: inline-flex; align-items: center; }
 .btn.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .btn.icon .spk { fill: currentColor; }
@@ -125,10 +125,6 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .pips { display: inline-flex; gap: 3px; }
 .pips i { width: 7px; height: 12px; border-radius: 2px; background: var(--hair); transition: background 0.3s, transform 0.3s var(--ease); }
 .pips i.on { background: linear-gradient(180deg, #ffc531, #ff7a1a); transform: scaleY(1.1); }
-.chips.gaps { grid-template-columns: repeat(3, 1fr); }
-.gaps .chip { font: 500 13px Geist, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 0; }
-.gaps .chip i { font: 400 10px "Geist Mono", monospace; font-style: normal; color: var(--muted); }
-.gaps .chip.on i { color: rgba(255, 255, 255, 0.8); }
 .credits { margin-top: auto; display: grid; gap: 8px; padding: 4px 4px 0; font-size: 12px; color: var(--muted); }
 .credits a { display: flex; align-items: center; gap: 8px; text-decoration: none; }
 .credits a:hover span { color: var(--ink); }
@@ -200,7 +196,6 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   .you { flex-wrap: wrap; }
   .you .rank { flex: 0 0 100%; padding-bottom: 8px; margin-bottom: 8px; }
   .rank .bar { margin-top: 6px; }
-  .pips { display: none; }
   #who { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .price .coin { display: none; }
   nav { min-width: 0; }
@@ -224,9 +219,6 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   .stake { padding: 0; border: 0; background: none; }
   .stake small { display: none; }
   .chip { padding: 10px 0; font-size: 14px; }
-  .gap-label { display: none; }
-  .chips.gaps { margin-top: 6px; }
-  .gaps .chip { flex-direction: row; justify-content: center; gap: 6px; padding: 8px 0; font-size: 13px; }
   .credits, .feed { display: none; }
   .welcome { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 14px; }
   .welcome h2 { font-size: 17px; }

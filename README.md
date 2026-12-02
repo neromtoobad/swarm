@@ -14,7 +14,7 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 |---|---|
 | Open the [live board](https://keeper-production-5d1aa693.up.railway.app/?intro=0) | The SOL price from the rollup oracle, moving every ~half second, and other players' gates in the open rounds |
 | Press **Connect → Play as guest** (no wallet or install) | A devnet wallet with $100 of test tokens, created and moved onto the rollup in one transaction |
-| Pick a gap size (Wide, Medium, Tight), then tap inside an open round | "Gate placed · NN% chance". The chance is computed by the program, not the browser |
+| Press inside an open round, drag up or down, let go | "Gate placed · NN% chance". The chance is computed by the program, not the browser |
 | Wait for that round to play out (≤ 45 s) | Your gate turns green if the price threaded it; Winnings goes up; tap it to collect |
 | Open [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) | Rounds, gates, staked, paid, fees and top winners read from the chain, with explorer links |
 | `curl https://keeper-production-5d1aa693.up.railway.app/api/health` | `lastRecordAgeMs` under 2000: the keeper is recording a price every second |
@@ -79,7 +79,7 @@ A 20-second price call is a fun, quick bet. Today it's offered by operators who 
 ## How it works
 
 1. **Join.** A wallet signs one base-layer transaction that creates a player account, delegates it to the rollup, and moves tokens onto the rollup (`keeper/src/join.ts`, `web/src/main.ts:165`).
-2. **Place.** Tapping inside an open round sets the second and the centre price, and the picked gap size (Wide, Medium or Tight) sets the range; `place_gate` prices it from the oracle and takes the stake into the program vault (`programs/swarm/src/lib.rs:499`, `web/src/board.ts`).
+2. **Place.** Pressing inside an open round and dragging sets the price range and the second; `place_gate` prices it from the oracle and takes the stake into the program vault (`programs/swarm/src/lib.rs:499`, `web/src/board.ts`).
 3. **Record.** Every second the keeper calls `record`, which writes the oracle price into the round (`programs/swarm/src/lib.rs:316`, `keeper/src/crank.ts`). Miss a second by more than 2 s and the round is void.
 4. **Score and pay.** After the last second, `score` marks threaded gates, the pot is split, and `pay` credits each player (`programs/swarm/src/lib.rs:379`, `:417`).
 5. **Collect.** `claim` moves winnings to the player's rollup token account; the account sheet moves them to the wallet in one transaction (`programs/swarm/src/lib.rs:616`, `web/src/net.ts:199`).

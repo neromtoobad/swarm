@@ -1,7 +1,7 @@
 // SWARM play page: wires the board to the player's wallet and the rollup.
 import "./shim.js";
 import { Keypair, LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
-import { Board, type Draft, type GapSize } from "./board.js";
+import { Board, type Draft } from "./board.js";
 import { isMuted, setMuted, sfx, unlock } from "./sound.js";
 import { api, Chain, type Balance, type Config, type State } from "./net.js";
 import {
@@ -101,7 +101,7 @@ function restingHint() {
   const h = $("hint");
   if (!player) h.innerHTML = "<b>Press Connect</b> to play. The board is live: SOL's price from the MagicBlock rollup";
   else if (!joined) h.innerHTML = "<b>Join</b> to get your stake onto the rollup";
-  else h.innerHTML = "Tap ahead of the price inside an <b>open</b> round to drop a gate. Wide, Medium or Tight sets its gap";
+  else h.innerHTML = "Press ahead of the price inside an <b>open</b> round, drag to size the gap, let go to place";
 }
 
 // ---- sheet ----------------------------------------------------------------------
@@ -120,7 +120,7 @@ function showHow() {
     <h2>Thread the price</h2>
     <p>Every 20 seconds a new round of SOL's price plays out on a MagicBlock rollup. You bet on where it will be, against everyone else.</p>
     <ol>
-      <li><b>Tap to drop a gate</b> on a second of an open round, at a price. Its gap is the size you picked: Wide, Medium or Tight. Slide before letting go to move it.</li>
+      <li><b>Drop a gate</b> on a second of an open round, at a price. Drag to size its gap.</li>
       <li>When the price gets to that second, it <b>threads</b> your gate if it's inside the gap.</li>
       <li>Threaded gates <b>split the round's pot</b>. Tighter gaps take bigger shares. Gates under a 10% chance are <b>queens</b> and also share half the jackpot, up to 5× their stake.</li>
     </ol>
@@ -395,7 +395,7 @@ function render() {
     $<HTMLButtonElement>("collect").hidden = !ready;
     $("winCard").classList.toggle("ready", ready);
     // the whole card collects
-    $("winLabel").textContent = ready ? (matchMedia("(hover: hover)").matches ? "Click to collect" : "Tap to collect") : "Winnings";
+    $("winLabel").textContent = ready ? "Collect" : "Winnings";
     $("streak").textContent = me ? String(me.streak) : "0";
     document.querySelectorAll("#pips i").forEach((p, i) => p.classList.toggle("on", !!me && i < me.streak));
     $("rank").hidden = !me;
@@ -577,15 +577,11 @@ async function main() {
     watching = true;
     render();
   });
-  // 1–4 pick the stake, Q W E the gap size
+  // 1–4 pick the stake, M mutes
   addEventListener("keydown", (e) => {
     if (sheet().open || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key.toLowerCase() === "m") return $("mute").click();
-    const gap = ({ q: "wide", w: "medium", e: "tight" } as { [k: string]: GapSize })[e.key.toLowerCase()];
-    const chip = gap
-      ? document.querySelector<HTMLButtonElement>(`.chip[data-gap="${gap}"]`)
-      : document.querySelectorAll<HTMLButtonElement>(".chip[data-stake]")[Number(e.key) - 1];
-    chip?.click();
+    document.querySelectorAll<HTMLButtonElement>(".chip[data-stake]")[Number(e.key) - 1]?.click();
   });
   $("collect").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -597,13 +593,6 @@ async function main() {
       stake = Number(c.dataset.stake);
       sfx.click();
       document.querySelectorAll(".chip[data-stake]").forEach((x) => x.classList.toggle("on", x === c));
-    }),
-  );
-  document.querySelectorAll<HTMLButtonElement>(".chip[data-gap]").forEach((c) =>
-    c.addEventListener("click", () => {
-      board.gap = c.dataset.gap as GapSize;
-      sfx.click();
-      document.querySelectorAll(".chip[data-gap]").forEach((x) => x.classList.toggle("on", x === c));
     }),
   );
 
