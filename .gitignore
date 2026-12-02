@@ -14,3 +14,4 @@ magicblock-test-storage/
 keys/
 web/chain.js
 .DS_Store
+tests-magicsvm/target/
