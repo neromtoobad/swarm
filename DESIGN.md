@@ -17,32 +17,33 @@ SWARM is a 20-second prediction game on the SOL price. You draw a gate ahead of 
 
 ## Why Solana, and why an ephemeral rollup
 
-A round needs a price recorded on chain every second, and players placing gates with no wallet popup and no fee. A MagicBlock ephemeral rollup (ER) gives sub-second, fee-free transactions on Solana accounts delegated from the base layer, with the SOL/USD oracle updating on the rollup about every half second. Settlement and custody stay Solana accounts; deposits and withdrawals are ordinary USDC transfers.
+A round needs a price recorded on chain every second, and players placing gates with no wallet popup and no fee. A MagicBlock ephemeral rollup (ER) gives sub-second, fee-free transactions on Solana accounts delegated from the base layer, with the SOL/USD oracle updating on the rollup about every half second. Settlement and custody stay Solana accounts, and moving tokens between a wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers).
 
 ## Architecture
 
 ```
-wallet (Phantom / Solflare / Backpack)
-   │ one approval: deposit USDC + create session key
+wallet (Phantom / Solflare / Backpack, or a devnet guest wallet)
+   │ join: player account + tokens onto the rollup, one signature
+   │ fast play (optional): session key + spend approval, two signatures
    ▼
-base layer ──delegate──▶ MagicBlock ER (EU)
- Arena (config, admin)     Round ring ×5   enter / bail / claim  (session key, no popups)
-                           Jar             sample / set_vol       (keeper only)
-                           Player          score / pay / refund   (anyone, deterministic)
-                           token accounts  (MagicBlock ephemeral SPL custody)
+base layer ──delegate──▶ MagicBlock ER (devnet-eu)
+ Arena (mint, feed, admin)   Round ring ×5   place_gate / pull_out / claim     (wallet or session key)
+                             Ledger          record / post_vol                 (keeper only)
+                             Player          score / pay / refund / void_missed (anyone)
+                             token accounts  (MagicBlock ephemeral SPL custody)
 ```
 
-- `crates/swarm-math`: pure, `no_std` gate maths (chance, weight, settlement, share), used by the program and mirrored in the tests.
+- `crates/swarm-math`: pure, `no_std` gate maths (chance, weight, split, share, volatility step), used by the program and mirrored in `keeper/src/pricing.ts` for the UI.
 - `programs/swarm`: the Anchor program.
 - `keeper/`: one Node process that records prices, posts volatility, cranks rounds, and serves the web app and a read API.
 - `web/`: the game UI, with wallet-standard connect and session keys.
 
 ## New in this build (compared with the pre-hackathon prototype)
 
-The game rules were prototyped in November 2026 in a private, local-only folder. This repo is a fresh implementation written during the hackathon, designed for real money from the start:
+The game rules were prototyped in October–November 2026. That code was never published (a playable copy ran on devnet). This repo is a fresh implementation written during the hackathon, designed for real money from the start:
 
-1. **Admin and safety:** a separate admin key, `pause`, `set_config` with bounded values, `withdraw_fees`, and a per-update cap on how far the keeper can move volatility.
-2. **Real wallets:** wallet-standard connect (Phantom, Solflare, Backpack) and a session key, instead of a browser burner wallet.
-3. **Real money:** deposit and withdraw USDC; the test faucet only exists on devnet.
-4. **Proof for judges:** a `/stats` page and API read from chain (gates, wallets, volume, fees, biggest win) and a `check-live` script.
-5. **Keeper hardening:** restart-safe (rounds it can't record are voided and refunded, never kept), health endpoint, house bots off outside devnet and labelled when on.
+1. **Admin and safety:** a separate admin key; `update_settings` (pause, keeper key, stake limits, rake capped at 10%); `withdraw_fees`, which can only move the fee counter; and a per-update cap on how far the keeper can move volatility.
+2. **Real wallets:** wallet-standard connect (Phantom, Solflare, Backpack) and an optional session key, instead of a browser burner wallet only.
+3. **Real token custody:** stakes live in a program-owned vault on the rollup; players move tokens between their wallet and the rollup with MagicBlock's shuttle transfers. Devnet uses a test token from a faucet; mainnet (USDC) is not deployed yet.
+4. **Proof for judges:** a `/stats` page and API read from chain (rounds, gates, staked, paid, fees, biggest win, players) and `tools/check-live.ts`.
+5. **Keeper hardening:** restart-safe (rounds it can't record are voided and refunded, never kept), a health endpoint, and house bots that only run on devnet and are marked on the stats page.
