@@ -1,0 +1,9 @@
+[package]
+name = "swarm-math"
+version = "0.1.0"
+edition = "2021"
+description = "Gate pricing and pari-mutuel settlement for SWARM, shared by the program and its tests."
+license = "MIT"
+
+[dependencies]
+libm = "0.2"
