@@ -25,7 +25,7 @@ function explorer(address: string, network: string) {
 
 async function refresh() {
   const s: Stats = await (await fetch("/api/stats", { cache: "no-store" })).json();
-  $("net").textContent = s.network;
+  $("net").innerHTML = `<i></i>${s.network}`;
   const t = s.totals;
   if (t) {
     $("gates").textContent = t.gates.toLocaleString();
