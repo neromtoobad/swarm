@@ -312,24 +312,30 @@ export class Board {
     c.strokeRect(Math.round(x0) + 0.5, 30.5, Math.round(x1 - x0), this.h - 31);
     c.setLineDash([]);
 
-    // label
+    // label, kept inside its own round
+    c.beginPath();
+    c.rect(x0 + 2, 0, x1 - x0 - 4, 30);
+    c.clip();
     c.font = "700 12px Nunito, system-ui, sans-serif";
     c.textAlign = "left";
     c.textBaseline = "middle";
     const left = Math.max(x0 + 8, 8);
+    const n = this.narrow;
     let label: string;
-    if (r.phase === "void") label = "Void: refunding";
-    else if (r.phase === "scoring" || r.phase === "paying") label = r.threaded ? `Paying ${r.threaded} gate${r.threaded === 1 ? "" : "s"}` : "Scoring";
+    if (r.phase === "void") label = n ? "Void" : "Void: refunding";
+    else if (r.phase === "scoring" || r.phase === "paying")
+      label = r.threaded ? (n ? "Paying" : `Paying ${r.threaded} gate${r.threaded === 1 ? "" : "s"}`) : "Scoring";
+    else if (live && now >= r.start + this.cfg.roundSecs) label = "Scoring";
     else if (live) label = "Live";
-    else if (taking) label = `Open · locks in ${Math.ceil(lock - now)}s`;
-    else label = `Locked · starts in ${Math.ceil(r.start - now)}s`;
+    else if (taking) label = n ? `Open · ${Math.ceil(lock - now)}s` : `Open · locks in ${Math.ceil(lock - now)}s`;
+    else label = n ? "Locked" : `Locked · starts in ${Math.ceil(r.start - now)}s`;
     c.fillStyle = taking ? th.ink : th.muted;
     c.fillText(label, left, 16);
     const w = c.measureText(label).width;
     c.font = "400 11px 'DM Mono', ui-monospace, monospace";
     c.fillStyle = th.muted;
     const extra = `${r.rush ? "honey rush · " : ""}pot $${(r.pot / 1e6).toFixed(2)} · ${r.players} in`;
-    if (left + w + 10 + c.measureText(extra).width < x1 - 4) c.fillText(extra, left + w + 10, 16);
+    if (!n && left + w + 10 + c.measureText(extra).width < x1 - 4) c.fillText(extra, left + w + 10, 16);
     c.restore();
   }
 
