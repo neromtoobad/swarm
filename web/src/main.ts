@@ -334,7 +334,11 @@ function render() {
     $("jackpot").textContent = usd(s.jackpot);
     const me = s.me;
     $("credit").textContent = me ? usd(me.credit) : "–";
-    $<HTMLButtonElement>("collect").hidden = !me || me.credit < 10_000;
+    const ready = !!me && me.credit >= 10_000;
+    $<HTMLButtonElement>("collect").hidden = !ready;
+    $("winCard").classList.toggle("ready", ready);
+    // phones have no room for the button: the whole card collects
+    $("winLabel").textContent = ready && innerWidth <= 720 ? "Tap to collect" : "Winnings";
     $("streak").textContent = me ? String(me.streak) : "0";
     const next = s.rounds.find((r) => r.phase === "open" && r.rush && r.start > s.now);
     $("jackLabel").textContent = next ? `Jackpot · rush in ${Math.ceil(next.start - s.now)}s` : "Jackpot";
@@ -409,7 +413,11 @@ async function main() {
 
   $("who").addEventListener("click", () => (player ? showAccount() : showConnect()));
   $("how").addEventListener("click", showHow);
-  $("collect").addEventListener("click", () => void collect());
+  $("collect").addEventListener("click", (e) => {
+    e.stopPropagation();
+    void collect();
+  });
+  $("winCard").addEventListener("click", () => $("winCard").classList.contains("ready") && void collect());
   document.querySelectorAll<HTMLButtonElement>(".chip").forEach((c) =>
     c.addEventListener("click", () => {
       stake = Number(c.dataset.stake);
