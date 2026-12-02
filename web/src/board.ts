@@ -13,6 +13,15 @@ export type GapSize = keyof typeof GAPS;
 // half-width of a centred gate in sigmas for each chance: Φ⁻¹((1 + p) / 2)
 const Z: Record<GapSize, number> = { wide: 0.5244, medium: 0.2533, tight: 0.1004 };
 
+/** Moments the page answers with sound: all of them read from the rollup's recorded prices and clock. */
+export type BoardEvent =
+  | { kind: "thread"; queen: boolean; combo: number }
+  | { kind: "crowd" }
+  | { kind: "miss"; near: boolean }
+  | { kind: "beat"; left: number }
+  | { kind: "lock" }
+  | { kind: "rush" };
+
 export type Pending = { roundId: number; tick: number; lo: number; hi: number; at: number };
 
 type Theme = Record<"card" | "ink" | "muted" | "faint" | "line" | "hair" | "accent" | "accentSoft" | "mint" | "win" | "lose" | "crowd", string>;
@@ -67,9 +76,15 @@ export class Board {
   private hover: { x: number; y: number } | null = null;
   // gates the price has already reached, so each pass is celebrated once
   private seen = new Set<string>();
-  private rings: { t: number; p: number; at: number; mine: boolean }[] = [];
+  private rings: { t: number; p: number; at: number; mine: boolean; tap?: boolean }[] = [];
   private sparks: { t: number; p: number; at: number; vx: number; vy: number; color: string }[] = [];
-  private floats: { t: number; p: number; at: number; text: string }[] = [];
+  private floats: { t: number; p: number; at: number; text: string; color?: string; size?: number; sub?: string }[] = [];
+  private confetti: { x: number; y: number; vx: number; vy: number; r: number; vr: number; color: string; at: number }[] = [];
+  private banners: { text: string; sub: string; at: number; color: string }[] = [];
+  private shake = { at: 0, amp: 0 };
+  private combos = new Map<number, number>(); // round → your gates threaded so far
+  private cued = new Set<string>(); // heartbeat, lock and rush cues already played
+  onEvent: (e: BoardEvent) => void = () => undefined;
 
   constructor(
     private cv: HTMLCanvasElement,
@@ -228,8 +243,10 @@ export class Board {
     this.updateDraft(d);
     const draft = this.draft;
     this.draft = null;
-    if (draft?.ok) this.onPlace(draft);
-    else if (draft) this.onHint(draft.why);
+    if (draft?.ok) {
+      this.rings.push({ t: this.tAt(x), p: this.pAt(y), at: this.now(), mine: true, tap: true });
+      this.onPlace(draft);
+    } else if (draft) this.onHint(draft.why);
   }
 
   /** The gate a press at (x, y) would place: that round's second, centred on that price, sized by the picked gap. */
@@ -268,6 +285,11 @@ export class Board {
     const th = this.theme;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.clearRect(0, 0, this.w, this.h);
+    const shook = (performance.now() - this.shake.at) / 1000;
+    if (shook < 0.45) {
+      const a = this.shake.amp * (1 - shook / 0.45);
+      c.translate((Math.random() - 0.5) * 2 * a, (Math.random() - 0.5) * 2 * a);
+    }
     if (!s || !s.price) {
       c.fillStyle = th.muted;
       c.font = `500 14px ${SANS}`;
@@ -291,11 +313,140 @@ export class Board {
     this.drawRows();
     for (const r of s.rounds) this.drawRound(r, now);
     this.drawPriceLine(now, ts);
+    this.drawGuide(now);
     for (const r of s.rounds) this.drawGates(r, now);
     this.drawPending(now);
     this.drawHover(now);
     this.drawDraft(now);
     this.drawEffects(now);
+    this.drawBanners();
+    this.cues(now);
+  }
+
+  // ---- game feel -----------------------------------------------------------------
+
+  /** A big line across the middle of the board: combos, Queens, streaks, ranks. */
+  banner(text: string, sub = "", color = this.theme.accent) {
+    this.banners = [{ text, sub, at: performance.now(), color }];
+  }
+
+  /** Money in: a gold "+$x" rises from the bee. */
+  payout(usd: number) {
+    const s = this.state;
+    if (!s) return;
+    this.floats.push({ t: this.now() - 0.4, p: s.price, at: this.now(), text: `+$${usd.toFixed(2)}`, color: "#e8a400", size: 22 });
+  }
+
+  private boom(amp: number) {
+    this.shake = { at: performance.now(), amp };
+  }
+
+  private burstConfetti() {
+    const colors = [SOL_PURPLE, SOL_GREEN, "#ffc531", "#ff6fb5", "#4fc3ff"];
+    for (let i = 0; i < 90; i++) {
+      this.confetti.push({
+        x: this.w * (0.2 + Math.random() * 0.6),
+        y: this.h * 0.35,
+        vx: (Math.random() - 0.5) * 520,
+        vy: -200 - Math.random() * 420,
+        r: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 12,
+        color: colors[i % colors.length],
+        at: performance.now(),
+      });
+    }
+  }
+
+  /** Heartbeats before your gates are judged, a clack as your round locks, a riser before a rush round. */
+  private cues(now: number) {
+    const s = this.state;
+    if (!s) return;
+    const once = (key: string, fn: () => void) => {
+      if (this.cued.has(key)) return;
+      if (this.cued.size > 500) this.cued.clear();
+      this.cued.add(key);
+      fn();
+    };
+    for (const r of s.rounds) {
+      if (r.phase !== "open") continue;
+      const lock = r.start - this.cfg.lockSecs;
+      if (r.rush && now >= r.start - 1.2 && now < r.start) once(`rush:${r.roundId}`, () => this.onEvent({ kind: "rush" }));
+      const mine = r.crowd.filter((g) => g.stake && g.user === this.me);
+      if (!mine.length) continue;
+      if (now >= lock && now < lock + 0.5) once(`lock:${r.roundId}`, () => this.onEvent({ kind: "lock" }));
+      for (const g of mine) {
+        const left = r.start + g.tick - now;
+        if (left > 0 && left <= 3) {
+          const n = Math.ceil(left);
+          once(`beat:${r.roundId}:${g.tick}:${n}`, () => this.onEvent({ kind: "beat", left: n }));
+        }
+      }
+    }
+  }
+
+  /** Your next gate: a dotted line from the bee to it, green while the price sits inside its gap. */
+  private drawGuide(now: number) {
+    const s = this.state;
+    if (!s?.price || !this.me) return;
+    let best: { x: number; lo: number; hi: number; t: number } | null = null;
+    for (const r of s.rounds) {
+      if (r.phase !== "open") continue;
+      for (const g of r.crowd) {
+        if (!g.stake || g.user !== this.me) continue;
+        const t = r.start + g.tick;
+        if (t <= now || t - now > 25) continue;
+        if (!best || t < best.t) best = { x: this.xAt(t), lo: g.lo, hi: g.hi, t };
+      }
+    }
+    if (!best) return;
+    const c = this.ctx;
+    const inside = s.price >= best.lo && s.price <= best.hi;
+    const hy = this.yAt(s.price);
+    const ty = Math.min(this.yAt(best.lo), Math.max(this.yAt(best.hi), hy));
+    c.save();
+    c.setLineDash([2, 5]);
+    c.lineCap = "round";
+    c.lineWidth = 2;
+    c.strokeStyle = inside ? this.theme.win : this.theme.accent;
+    c.globalAlpha = inside ? 0.75 : 0.35;
+    c.beginPath();
+    c.moveTo(this.nowX + 14, hy);
+    c.lineTo(best.x - 8, ty);
+    c.stroke();
+    c.restore();
+  }
+
+  private drawBanners() {
+    const c = this.ctx;
+    this.banners = this.banners.filter((b) => performance.now() - b.at < 1800);
+    for (const b of this.banners) {
+      const age = (performance.now() - b.at) / 1000;
+      // spring in, hold, fade
+      const k = Math.min(1, age / 0.35);
+      const scale = Math.max(0.01, 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2); // ease out, with a little overshoot
+      const alpha = age < 1.4 ? 1 : 1 - (age - 1.4) / 0.4;
+      c.save();
+      c.globalAlpha = Math.max(0, alpha);
+      c.translate(this.w / 2, this.h * 0.36 - age * 6);
+      c.scale(scale, scale);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = `800 ${this.narrow ? 30 : 42}px Unbounded, ${SANS}`;
+      c.lineJoin = "round";
+      c.lineWidth = 10;
+      c.strokeStyle = "#fff";
+      c.strokeText(b.text, 0, 0);
+      c.fillStyle = b.color;
+      c.fillText(b.text, 0, 0);
+      if (b.sub) {
+        c.font = `600 ${this.narrow ? 13 : 15}px ${SANS}`;
+        c.lineWidth = 6;
+        c.strokeText(b.sub, 0, this.narrow ? 30 : 38);
+        c.fillStyle = this.theme.ink;
+        c.fillText(b.sub, 0, this.narrow ? 30 : 38);
+      }
+      c.restore();
+    }
   }
 
   /**
@@ -313,16 +464,47 @@ export class Board {
     if (p === null || p === undefined) return; // not recorded yet
     if (this.seen.size > 2000) this.seen.clear();
     this.seen.add(key);
-    if (p < g.lo || p > g.hi) return;
+    const th = this.theme;
+    if (p < g.lo || p > g.hi) {
+      if (!mine) return;
+      // how far outside, against the gate's own width: within half a width is a near miss
+      const off = p < g.lo ? g.lo - p : p - g.hi;
+      const near = off <= (g.hi - g.lo) * 0.5;
+      const cents = Math.max(0.01, off / PRICE_UNIT);
+      this.floats.push(
+        near
+          ? { t: at, p, at: now, text: "So close", sub: `$${cents.toFixed(2)} off`, color: "#e07b00" }
+          : { t: at, p, at: now, text: "Miss", color: th.muted, size: 13 },
+      );
+      this.onEvent({ kind: "miss", near });
+      return;
+    }
     this.rings.push({ t: at, p, at: now, mine });
-    if (!mine) return;
+    if (!mine) {
+      this.onEvent({ kind: "crowd" });
+      return;
+    }
+    const combo = (this.combos.get(r.roundId) ?? 0) + 1;
+    this.combos.set(r.roundId, combo);
+    if (this.combos.size > 50) this.combos.delete(this.combos.keys().next().value!);
+    const queen = g.chanceBps <= this.cfg.rules.queenMaxBps;
     const colors = [SOL_PURPLE, SOL_GREEN, "#ffc531"];
-    for (let i = 0; i < 26; i++) {
-      const a = (Math.PI * 2 * i) / 26 + Math.random() * 0.3;
-      const v = 60 + Math.random() * 110;
+    const n = queen ? 60 : 26 + combo * 8;
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + Math.random() * 0.3;
+      const v = 60 + Math.random() * (queen ? 220 : 110);
       this.sparks.push({ t: at, p, at: now, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, color: colors[i % 3] });
     }
-    this.floats.push({ t: at, p, at: now, text: "Threaded" });
+    this.floats.push({ t: at, p, at: now, text: "Threaded", color: th.win });
+    if (queen) {
+      this.banner("QUEEN!", `${(g.chanceBps / 100).toFixed(1)}% gate threaded · jackpot share`, "#e8a400");
+      this.burstConfetti();
+      this.boom(9);
+    } else if (combo >= 2) {
+      this.banner(combo === 2 ? "Double!" : combo === 3 ? "Triple!" : `${combo}× combo!`, `${combo} gates threaded this round`, SOL_PURPLE);
+      this.boom(3 + combo);
+    } else this.boom(2);
+    this.onEvent({ kind: "thread", queen, combo });
   }
 
   private drawEffects(now: number) {
@@ -332,7 +514,7 @@ export class Board {
     for (const r of this.rings) {
       const age = (now - r.at) / 0.9;
       c.globalAlpha = 1 - age;
-      c.strokeStyle = th.win;
+      c.strokeStyle = r.tap ? th.accent : th.win;
       c.lineWidth = r.mine ? 2.5 : 1.5;
       c.beginPath();
       c.arc(this.xAt(r.t), this.yAt(r.p), (r.mine ? 8 : 5) + age * (r.mine ? 34 : 16), 0, Math.PI * 2);
@@ -353,7 +535,9 @@ export class Board {
     for (const f of this.floats) {
       const age = (now - f.at) / 1.6;
       c.globalAlpha = age < 0.7 ? 1 : 1 - (age - 0.7) / 0.3;
-      c.font = `700 16px ${SANS}`;
+      const pop = 1 + Math.max(0, 0.35 - age * 3);
+      const size = (f.size ?? 16) * pop;
+      c.font = `700 ${size}px ${SANS}`;
       c.textAlign = "center";
       c.textBaseline = "middle";
       const fx = this.xAt(f.t);
@@ -362,8 +546,28 @@ export class Board {
       c.lineJoin = "round";
       c.strokeStyle = "#fff";
       c.strokeText(f.text, fx, fy);
-      c.fillStyle = th.win;
+      c.fillStyle = f.color ?? th.win;
       c.fillText(f.text, fx, fy);
+      if (f.sub) {
+        c.font = `500 12px ${MONO}`;
+        c.strokeText(f.sub, fx, fy + 17);
+        c.fillStyle = th.muted;
+        c.fillText(f.sub, fx, fy + 17);
+      }
+    }
+    const nowMs = performance.now();
+    this.confetti = this.confetti.filter((p) => nowMs - p.at < 2200);
+    for (const p of this.confetti) {
+      const age = (nowMs - p.at) / 1000;
+      const x = p.x + p.vx * age;
+      const y = p.y + p.vy * age + 520 * age * age;
+      c.globalAlpha = Math.max(0, 1 - age / 2.2);
+      c.save();
+      c.translate(x, y);
+      c.rotate(p.r + p.vr * age);
+      c.fillStyle = p.color;
+      c.fillRect(-4, -2.5, 8, 5);
+      c.restore();
     }
     c.globalAlpha = 1;
   }
@@ -653,6 +857,19 @@ export class Board {
     c.globalAlpha = 1;
   }
 
+  /** A soft halo around one of your gates. */
+  private glow(x: number, lo: number, hi: number, color: string, alpha: number, spread: number) {
+    const c = this.ctx;
+    const yHi = this.yAt(hi);
+    const h = Math.max(4, this.yAt(lo) - yHi);
+    c.save();
+    c.globalAlpha = alpha;
+    c.fillStyle = color;
+    roundRect(c, x - 6 - spread, yHi - spread, 12 + spread * 2, h + spread * 2, 6 + spread);
+    c.fill();
+    c.restore();
+  }
+
   /** A small green tick over a gate the price threaded. */
   private tick(x: number, y: number) {
     const c = this.ctx;
@@ -687,6 +904,9 @@ export class Board {
       if (scored) this.gateShape(x, g.lo, g.hi, g.threaded ? "won" : "lost", g.threaded ? 0.8 : 0.35);
       else this.gateShape(x, g.lo, g.hi, "crowd", passed ? 0.5 : 0.9);
     }
+    // left to right, so a gate's tag can step aside for the one before it
+    mine.sort((a, b) => a.tick - b.tick);
+    let tagEnd = -Infinity;
     for (const g of mine) {
       const x = this.xAt(r.start + g.tick);
       const queen = g.chanceBps <= this.cfg.rules.queenMaxBps;
@@ -695,11 +915,20 @@ export class Board {
         this.gateShape(x, g.lo, g.hi, "mine", 0.3);
         continue;
       }
+      const left = r.start + g.tick - now;
+      const price = this.state?.price ?? 0;
+      const onTarget = !scored && left > 0 && left < 25 && price >= g.lo && price <= g.hi;
+      if (!scored && left > 0 && left <= 3) {
+        // the last seconds: the gate breathes, faster as it nears
+        const beat = 0.5 + 0.5 * Math.sin(now * Math.PI * (left < 1.5 ? 8 : 4));
+        this.glow(x, g.lo, g.hi, onTarget ? this.theme.win : SOL_PURPLE, 0.25 + beat * 0.35, 6 + beat * 6);
+      } else if (onTarget) this.glow(x, g.lo, g.hi, this.theme.win, 0.3, 6);
       this.gateShape(x, g.lo, g.hi, "mine");
       if (scored) this.tick(x, this.yAt(g.hi) - 12);
-      else if (now < r.start + g.tick) {
+      else if (left > 0) {
         const pct = g.chanceBps / 100;
-        this.tag(x + 12, this.yAt(g.hi), `${queen ? "Queen" : "You"} · ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, queen ? "ink" : "accent", "right");
+        const text = onTarget ? "On target" : `${queen ? "Queen" : "You"} · ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
+        if (x + 12 > tagEnd + 4) tagEnd = this.tag(x + 12, this.yAt(g.hi), text, onTarget ? "win" : queen ? "ink" : "accent", "right");
       }
     }
   }
@@ -728,7 +957,8 @@ export class Board {
     void now;
   }
 
-  private tag(x: number, y: number, text: string, kind: "accent" | "ink" | "bad", align: "center" | "right") {
+  /** A small label pill; returns its right edge. */
+  private tag(x: number, y: number, text: string, kind: "accent" | "ink" | "bad" | "win", align: "center" | "right"): number {
     const c = this.ctx;
     const th = this.theme;
     c.font = `600 12px ${SANS}`;
@@ -736,13 +966,14 @@ export class Board {
     const want = align === "center" ? x - w / 2 : x;
     const tx = Math.min(this.w - w - 4, Math.max(4, want));
     const ty = Math.max(40, y - 11);
-    c.fillStyle = kind === "accent" ? th.accent : kind === "bad" ? th.lose : th.ink;
+    c.fillStyle = kind === "accent" ? th.accent : kind === "bad" ? th.lose : kind === "win" ? th.win : th.ink;
     roundRect(c, tx, ty, w, 22, 6);
     c.fill();
     c.fillStyle = "#fff";
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.fillText(text, tx + 8, ty + 11.5);
+    return tx + w;
   }
 }
 
