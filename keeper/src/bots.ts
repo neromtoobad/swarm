@@ -7,8 +7,11 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Program } from "@coral-xyz/anchor";
 import anchor from "@coral-xyz/anchor";
-import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
+import { delegateSpl } from "@magicblock-labs/ephemeral-rollups-sdk";
+import { createMintToInstruction } from "@solana/spl-token";
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { ata, NETWORK, playerPda, PROGRAM_ID, RING, send } from "./chain.js";
+import { ensureAtaIx } from "./custody.js";
 import { DEVNET_FAUCET_LAMPORTS, joinTx } from "./join.js";
 import { chanceBps, GATE_REACH_BPS, sigmaOver, TOO_SAFE_BPS } from "./pricing.js";
 import type { Snapshot } from "./snapshot.js";
@@ -17,6 +20,9 @@ const { BN } = anchor;
 const BOTS_FILE = path.join(os.homedir(), ".swarm-v2", "bots.json");
 const STYLES = ["steady", "steady", "bold", "wander"] as const;
 type Bot = { kp: Keypair; style: (typeof STYLES)[number] };
+/** A bot below this on the rollup gets a refill, so the board never goes quiet. */
+const REFILL_BELOW = 25_000_000;
+const REFILL = 200_000_000n;
 
 function gauss(): number {
   let u = 0;
@@ -114,6 +120,32 @@ export class Bots {
       await send(this.er, new Transaction().add(ix), b.kp).catch((e) => this.log("bot gate", String(e).slice(0, 160)));
     }
     for (const k of this.plans.keys()) if (Number(k.split("|")[1]) < id - RING) this.plans.delete(k);
+  }
+
+  /**
+   * The rake and the jackpot slowly drain the bots, so a bot that runs low on
+   * the rollup gets fresh test tokens from the devnet faucet, moved onto the
+   * rollup in one base-layer transaction. Test tokens only; devnet only.
+   */
+  async refill(): Promise<void> {
+    for (const b of this.list) {
+      const me = b.kp.publicKey;
+      const info = await this.er.getAccountInfo(ata(this.mint, me));
+      const onRollup = info && info.data.length >= 72 ? Number(info.data.readBigUInt64LE(64)) : 0;
+      if (onRollup >= REFILL_BELOW) continue;
+      const tx = new Transaction();
+      if ((await this.base.getBalance(me)) < 0.01 * LAMPORTS_PER_SOL) {
+        tx.add(SystemProgram.transfer({ fromPubkey: this.admin.publicKey, toPubkey: me, lamports: DEVNET_FAUCET_LAMPORTS }));
+      }
+      tx.add(
+        ensureAtaIx(this.admin.publicKey, me, this.mint),
+        createMintToInstruction(this.mint, ata(this.mint, me), this.admin.publicKey, REFILL),
+        ...(await delegateSpl(me, this.mint, REFILL, { validator: this.validator, initIfMissing: false })),
+      );
+      await send(this.base, tx, this.admin, [b.kp])
+        .then(() => this.log("house bot refilled", me.toBase58(), `had ${(onRollup / 1e6).toFixed(2)}`))
+        .catch((e) => this.log("bot refill", String(e).slice(0, 160)));
+    }
   }
 
   /** Bots move their winnings back to their rollup balance now and then. */

@@ -109,6 +109,7 @@ async function main() {
     const b = bots;
     void loop("bots", 1_000, () => b.play());
     void loop("bot claims", 30_000, () => b.claim());
+    void loop("bot refills", 60_000, () => b.refill());
   }
 }
 
