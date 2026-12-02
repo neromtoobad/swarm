@@ -69,8 +69,9 @@ function showHow() {
       <li>When the price gets to that second, it <b>threads</b> your gate if it's inside the gap.</li>
       <li>Threaded gates <b>split the round's pot</b>. Tighter gaps take bigger shares. Gates under a 10% chance are <b>queens</b> and also share half the jackpot, up to 5× their stake.</li>
     </ol>
-    <p class="note">No house: players' stakes are the prize, minus 5% (2% fee, 3% to the jackpot). Rounds lock 5 s before they start. Pulling a gate out before lock returns 90%. Every 5th round is a honey rush with a bigger jackpot drip.</p>
-    <div class="row"><button class="btn" value="ok">Got it</button></div>`);
+    <p class="note">No house: players' stakes are the prize, minus 5% (2% fee, 3% to the jackpot). Rounds lock 5 s before they start. Pulling a gate out before lock returns 90%. Every 5th round is a rush round with a bigger jackpot drip.</p>
+    <div class="row"><button class="btn" value="ok">Got it</button></div>
+    <div class="powered"><svg class="solmark"><use href="#sol" /></svg>Stakes and payouts settle on Solana. Rounds run on a MagicBlock rollup, so a gate lands in under a second with no fee.</div>`);
 }
 
 function showConnect() {
@@ -338,10 +339,11 @@ function render() {
     $<HTMLButtonElement>("collect").hidden = !ready;
     $("winCard").classList.toggle("ready", ready);
     // phones have no room for the button: the whole card collects
-    $("winLabel").textContent = ready && innerWidth <= 720 ? "Tap to collect" : "Winnings";
+    $("winLabel").textContent = ready && innerWidth <= 760 ? "Tap to collect" : "Winnings";
     $("streak").textContent = me ? String(me.streak) : "0";
     const next = s.rounds.find((r) => r.phase === "open" && r.rush && r.start > s.now);
     $("jackLabel").textContent = next ? `Jackpot · rush in ${Math.ceil(next.start - s.now)}s` : "Jackpot";
+    $("jackLabel").parentElement?.classList.toggle("rush", !!next);
   }
   $("balance").textContent = player && joined ? usd(balanceOnRollup) : "–";
   if (!$("hint").dataset.busy) restingHint();
@@ -356,8 +358,8 @@ async function pollState() {
       if (lastWon >= 0 && me.record.won > lastWon) {
         const won = me.record.won - lastWon;
         toast(`+${usd(won)} · threaded${me.streak > 1 ? ` · streak ${me.streak}` : ""}`);
-        $("credit").parentElement?.classList.add("pop");
-        setTimeout(() => $("credit").parentElement?.classList.remove("pop"), 500);
+        $("winCard").classList.add("pop");
+        setTimeout(() => $("winCard").classList.remove("pop"), 500);
       }
       lastWon = me.record.won;
       // drop optimistic gates once the rollup shows them
@@ -404,7 +406,8 @@ async function restore() {
 async function main() {
   cfg = await api.config();
   chain = new Chain(cfg);
-  $("net").textContent = cfg.network;
+  $("net").innerHTML = `<i></i>${cfg.network}`;
+  $<HTMLAnchorElement>("programLink").href = `https://explorer.solana.com/address/${cfg.programId}${cfg.network === "devnet" ? "?cluster=devnet" : ""}`;
   $("net").classList.toggle("main", cfg.network === "mainnet");
   board = new Board($<HTMLCanvasElement>("board"), cfg);
   board.onPlace = (d) => void place(d);

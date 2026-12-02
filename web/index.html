@@ -5,17 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>SWARM · thread the SOL price</title>
 <meta name="description" content="Drop gates ahead of the live SOL price. Every gate the price threads shares the round's pot. Pari-mutuel, on a MagicBlock rollup on Solana." />
+<meta name="theme-color" content="#ffffff" />
 <link rel="icon" href="/logo.svg" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body class="play">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="solGrad" x1="360.9" y1="351.5" x2="141.2" y2="-69.3" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00FFA3" /><stop offset="1" stop-color="#DC1FFF" /></linearGradient>
+    <!-- the Solana logomark, as published by the Solana Foundation -->
+    <symbol id="sol" viewBox="0 0 397.7 311.7"><g fill="url(#solGrad)">
+      <path d="M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1l62.7-62.7z" />
+      <path d="M64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1L64.6 3.8z" />
+      <path d="M333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1l-62.7-62.7z" />
+    </g></symbol>
+  </defs>
+</svg>
+
 <header>
-  <a class="logo" href="/" aria-label="SWARM home"><img src="/logo.svg" width="28" height="28" alt="" />SWARM</a>
-  <span class="tag" id="net">devnet</span>
-  <div class="price" aria-live="off"><small>SOL</small><span id="price">…</span></div>
+  <a class="logo" href="/" aria-label="SWARM home"><img src="/logo.svg" width="26" height="26" alt="" />SWARM</a>
+  <span class="sep"></span>
+  <a class="built" href="https://solana.com" target="_blank" rel="noopener"><svg class="solmark"><use href="#sol" /></svg><span>Built on <b>Solana</b></span></a>
+  <span class="net" id="net"><i></i>devnet</span>
+  <div class="price" aria-live="off" title="SOL/USD from the oracle on the rollup">
+    <span class="coin"><svg><use href="#sol" /></svg></span><span id="price">…</span><small>SOL/USD</small>
+  </div>
   <nav>
     <a href="/stats" class="link">Stats</a>
     <button class="btn ghost" id="how" type="button">How it works</button>
@@ -23,25 +40,44 @@
   </nav>
 </header>
 
-<main>
-  <canvas id="board" aria-label="Game board: time left to right, SOL price up and down"></canvas>
-  <div id="hint" role="status"></div>
-  <div id="toast" role="status"></div>
-</main>
+<div class="wrap">
+  <main>
+    <canvas id="board" aria-label="Game board: time left to right, SOL price up and down"></canvas>
+    <div id="hint" role="status"></div>
+    <div id="toast" role="status"></div>
+  </main>
 
-<footer>
-  <div class="stat jack"><small id="jackLabel">Jackpot</small><b id="jackpot">$0.00</b></div>
-  <div class="stat"><small>Your balance</small><b id="balance">–</b></div>
-  <div class="stat win" id="winCard"><small id="winLabel">Winnings</small><b id="credit">–</b><button class="mini" id="collect" type="button" hidden>Collect</button></div>
-  <div class="stat best"><small>Streak</small><b id="streak">0</b></div>
-  <div class="chips" role="radiogroup" aria-label="Stake per gate">
-    <small>Stake</small>
-    <button class="chip" data-stake="500000" type="button">$0.50</button>
-    <button class="chip on" data-stake="1000000" type="button">$1</button>
-    <button class="chip" data-stake="2000000" type="button">$2</button>
-    <button class="chip" data-stake="5000000" type="button">$5</button>
-  </div>
-</footer>
+  <aside>
+    <div class="card jack">
+      <svg class="wm" aria-hidden="true"><use href="#sol" /></svg>
+      <small id="jackLabel">Jackpot</small>
+      <b id="jackpot">$0.00</b>
+      <em>Queens share half of it, up to 5× their stake</em>
+      <span class="stripe"></span>
+    </div>
+    <div class="pair">
+      <div class="card you">
+        <div class="row"><small>Balance</small><b id="balance">–</b></div>
+        <div class="row win" id="winCard"><small id="winLabel">Winnings</small><span><b id="credit">–</b><button class="mini" id="collect" type="button" hidden>Collect</button></span></div>
+        <div class="row best"><small>Streak</small><b id="streak">0</b></div>
+      </div>
+      <div class="card stake">
+        <small>Stake per gate</small>
+        <div class="chips" role="radiogroup" aria-label="Stake per gate">
+          <button class="chip" data-stake="500000" type="button">$0.50</button>
+          <button class="chip on" data-stake="1000000" type="button">$1</button>
+          <button class="chip" data-stake="2000000" type="button">$2</button>
+          <button class="chip" data-stake="5000000" type="button">$5</button>
+        </div>
+      </div>
+    </div>
+    <div class="credits">
+      <a id="programLink" href="#" target="_blank" rel="noopener"><svg class="solmark"><use href="#sol" /></svg><span>Every gate, score and payout is a <b>Solana</b> transaction</span></a>
+      <a href="https://www.magicblock.xyz" target="_blank" rel="noopener"><svg viewBox="0 0 14 14" class="ico"><path d="M7 1l5.2 3v6L7 13 1.8 10V4z" /></svg><span>Rounds run on a <b>MagicBlock</b> rollup</span></a>
+      <a href="/stats"><svg viewBox="0 0 14 14" class="ico"><path d="M2 12V7M7 12V2M12 12V5" /></svg><span>Arena stats, read from the chain</span></a>
+    </div>
+  </aside>
+</div>
 
 <dialog id="sheet">
   <form method="dialog" class="sheet-body" id="sheetBody"></form>
