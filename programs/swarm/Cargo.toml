@@ -1,0 +1,29 @@
+[package]
+name = "swarm"
+version = "0.1.0"
+description = "SWARM: draw a gate ahead of the SOL price; every gate the price threads shares the pot. Runs on a MagicBlock ephemeral rollup."
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "swarm"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+custom-heap = []
+custom-panic = []
+anchor-debug = []
+
+[dependencies]
+anchor-lang = { version = "=1.0.2", features = ["init-if-needed"] }
+anchor-spl = { version = "=1.0.2" }
+ephemeral-rollups-sdk = { version = "0.16.2", features = ["anchor"] }
+pyth-solana-receiver-sdk = "=2.0.0"
+session-keys = { version = "=3.1.1", features = ["no-entrypoint"] }
+swarm-math = { path = "../../crates/swarm-math" }

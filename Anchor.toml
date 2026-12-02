@@ -1,0 +1,16 @@
+[toolchain]
+anchor_version = "1.0.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+swarm = "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU"
+
+[programs.devnet]
+swarm = "2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
