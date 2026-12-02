@@ -1333,7 +1333,8 @@
       "name": "post_vol",
       "docs": [
         "The keeper posts the recent realised volatility, which prices new",
-        "gates. Each update can move it by at most a quarter."
+        "gates. Each update can move it by at most a quarter of the last posted",
+        "value, however long ago that was, so pausing updates can't unlock a jump."
       ],
       "discriminator": [
         173,

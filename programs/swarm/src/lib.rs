@@ -300,13 +300,12 @@ pub mod swarm {
     // ---- rollup: keeper ----------------------------------------------------
 
     /// The keeper posts the recent realised volatility, which prices new
-    /// gates. Each update can move it by at most a quarter.
+    /// gates. Each update can move it by at most a quarter of the last posted
+    /// value, however long ago that was, so pausing updates can't unlock a jump.
     pub fn post_vol(ctx: Context<KeeperLedger>, vol_bps: u32) -> Result<()> {
         let ledger = &mut ctx.accounts.ledger;
         require_keys_eq!(ctx.accounts.keeper.key(), ledger.settings.keeper, SwarmError::NotKeeper);
-        let fresh = Clock::get()?.unix_timestamp - ledger.vol_at <= VOL_MAX_AGE_SECS;
-        let last = if fresh { ledger.vol_bps } else { 0 };
-        ledger.vol_bps = math::next_vol(last, vol_bps).ok_or(SwarmError::VolOutOfRange)?;
+        ledger.vol_bps = math::next_vol(ledger.vol_bps, vol_bps).ok_or(SwarmError::VolOutOfRange)?;
         ledger.vol_at = Clock::get()?.unix_timestamp;
         Ok(())
     }
@@ -436,7 +435,7 @@ pub mod swarm {
                 threaded += 1;
                 amount += math::pro_rata(round.winners_pool, g.weight, round.threaded_weight);
                 if math::is_queen(g.chance_bps) {
-                    amount += math::pro_rata(round.queens_pool, g.weight, round.queen_weight);
+                    amount += math::queen_win(round.queens_pool, g.weight, round.queen_weight, g.stake);
                 }
             }
             player.credit = player.credit.checked_add(amount).ok_or(SwarmError::Overflow)?;

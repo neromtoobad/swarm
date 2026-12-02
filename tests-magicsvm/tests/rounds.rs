@@ -786,7 +786,7 @@ fn a_round_from_gates_to_claims() {
     });
     assert_eq!((round.winners_pool, round.queens_pool), (split.winners, split.queens));
     let pay_a = math::pro_rata(split.winners, wa, wa + wb);
-    let pay_b = math::pro_rata(split.winners, wb, wa + wb) + split.queens;
+    let pay_b = math::pro_rata(split.winners, wb, wa + wb) + math::queen_win(split.queens, wb, wb, 1_000_000);
 
     let pay = w.crank(instruction::Pay { round_id }, &pd, round_id, &[pa, pb, pc]);
     w.er(&[&d], vec![pay], "pay");

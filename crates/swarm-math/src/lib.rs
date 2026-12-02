@@ -21,11 +21,19 @@ pub const TOO_SAFE_BPS: u16 = 8_500;
 pub const QUEEN_MAX_BPS: u16 = 1_000;
 /// Queens split this share of the jackpot.
 pub const QUEEN_JACKPOT_BPS: u64 = 5_000;
+/// A queen takes at most this many times its stake from the jackpot, so a
+/// minimum-stake queen can't empty it. What it can't take stays in the jackpot.
+pub const QUEEN_CAP_X: u64 = 5;
 
-/// A round with winners pays this share of the jackpot on top of the pot, capped at the pot.
+/// A round with winners pays this share of the jackpot on top of the pot,
+/// capped at `DRIP_POT_CAP_BPS` of the pot.
 pub const DRIP_BPS: u64 = 500;
-/// Every `RUSH_EVERY`th round is a honey rush: a bigger drip, capped at twice the pot.
+pub const DRIP_POT_CAP_BPS: u64 = 1_000;
+/// Every `RUSH_EVERY`th round is a honey rush: a bigger drip, capped at
+/// `RUSH_DRIP_POT_CAP_BPS` of the pot. Both caps keep even the safest gate
+/// (85%) playing alone below break-even: 0.85 × (0.95 + 0.20) < 1.
 pub const RUSH_DRIP_BPS: u64 = 1_500;
+pub const RUSH_DRIP_POT_CAP_BPS: u64 = 2_000;
 pub const RUSH_EVERY: u64 = 5;
 
 /// Each round in a row with a threaded gate adds this to the weight of the next gates.
@@ -89,6 +97,12 @@ pub fn pro_rata(amount: u64, part: u64, whole: u64) -> u64 {
     (amount as u128 * part as u128 / whole as u128) as u64
 }
 
+/// A threaded queen's take from the queens' pool: its share by weight, but
+/// never more than `QUEEN_CAP_X` times its stake.
+pub fn queen_win(pool: u64, weight: u64, whole: u64, stake: u64) -> u64 {
+    pro_rata(pool, weight, whole).min(stake.saturating_mul(QUEEN_CAP_X))
+}
+
 fn bps_of(amount: u64, bps: u64) -> u64 {
     (amount as u128 * bps as u128 / BPS as u128) as u64
 }
@@ -132,9 +146,9 @@ pub fn split(r: Finished) -> Split {
     }
     let mut jackpot = r.jackpot + (rake - fee);
     let drip = if r.rush {
-        bps_of(jackpot, RUSH_DRIP_BPS).min(r.pot.saturating_mul(2))
+        bps_of(jackpot, RUSH_DRIP_BPS).min(bps_of(r.pot, RUSH_DRIP_POT_CAP_BPS))
     } else {
-        bps_of(jackpot, DRIP_BPS).min(r.pot)
+        bps_of(jackpot, DRIP_BPS).min(bps_of(r.pot, DRIP_POT_CAP_BPS))
     };
     jackpot -= drip;
     let queens = if r.any_queen { bps_of(jackpot, QUEEN_JACKPOT_BPS) } else { 0 };
@@ -233,14 +247,33 @@ mod tests {
         // rake 500k = fee 200k + 300k to the jackpot (5.3M); drip 5% = 265k
         let s = split(round(10_000_000, 5_000_000, false, true, false));
         assert_eq!(s, Split { fee: 200_000, jackpot: 5_035_000, winners: 9_765_000, queens: 0 });
-        // the drip never exceeds the pot
-        assert_eq!(split(round(100_000, 50_000_000, false, true, false)).winners, 95_000 + 100_000);
+        // the drip never exceeds a tenth of the pot
+        assert_eq!(split(round(100_000, 50_000_000, false, true, false)).winners, 95_000 + 10_000);
     }
 
     #[test]
     fn a_rush_drips_more() {
+        // 15% of 5.3M = 795k, capped at a fifth of the pot (2M): not capped
         assert_eq!(split(round(10_000_000, 5_000_000, true, true, false)).winners, 9_500_000 + 795_000);
-        assert_eq!(split(round(100_000, 50_000_000, true, true, false)).winners, 95_000 + 200_000);
+        assert_eq!(split(round(100_000, 50_000_000, true, true, false)).winners, 95_000 + 20_000);
+    }
+
+    #[test]
+    fn playing_alone_never_beats_break_even() {
+        // the safest gate allowed, alone in a round, with a huge jackpot
+        for rush in [false, true] {
+            let s = split(round(1_000_000, 1_000_000_000, rush, true, false));
+            let ev = s.winners as u128 * TOO_SAFE_BPS as u128 / BPS as u128;
+            assert!(ev < 1_000_000, "rush {rush}: {ev}");
+        }
+    }
+
+    #[test]
+    fn a_queen_takes_at_most_five_times_its_stake() {
+        // a $0.10 queen alone with a $500 queens' pool
+        assert_eq!(queen_win(500_000_000, 1_000_000, 1_000_000, 100_000), 500_000);
+        // two queens under the cap share by weight
+        assert_eq!(queen_win(1_000_000, 1, 2, 1_000_000), 500_000);
     }
 
     #[test]
@@ -285,7 +318,7 @@ mod tests {
             for g in gates.iter().filter(|g| g.2) {
                 out += pro_rata(s.winners, w(g), hit_w);
                 if is_queen(g.1) {
-                    out += pro_rata(s.queens, w(g), queen_w);
+                    out += queen_win(s.queens, w(g), queen_w, g.0);
                 }
             }
             assert!(out <= s.winners + s.queens);
