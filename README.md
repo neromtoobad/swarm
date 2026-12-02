@@ -125,10 +125,6 @@ Each arena runs one keeper. To run your own: build and deploy the program (`npm 
 - **This repo** was written during the event, with the prototype open as the reference, so parts are close to it. Carried over nearly as-is: the house-bot gate heuristic (`keeper/src/bots.ts:99-109`), several `swarm-math` constants and comments, and `Cargo.lock` (which itself came from MagicBlock's `binary-prediction` template). [DESIGN.md](DESIGN.md#new-in-this-build-compared-with-the-pre-hackathon-prototype) lists what is new.
 - **Open source used:** MagicBlock's `binary-prediction` example (MIT) is the basis of the custody helpers (`programs/swarm/src/custody.rs`, credited in the file); MagicBlock's Rust `test-utils` and the oracle and session-keys program builds are vendored for tests (`tests-magicsvm/vendor/README.md`). Libraries: Anchor, the MagicBlock ephemeral-rollups SDK and session keys, `@solana/web3.js`, `@solana/spl-token`, Wallet Standard.
 
-## AI usage
-
-Built with Claude Code. The author designed the game and directed the build; Claude Code wrote the program, keeper, web app, tests and docs, and ran the devnet deployment.
-
 ## Team
 
 [neromtoobad](https://github.com/neromtoobad)
