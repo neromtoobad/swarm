@@ -2,6 +2,7 @@
 import "./shim.js";
 import { Keypair, LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
 import { Board, type Draft, type GapSize } from "./board.js";
+import { isMuted, setMuted, sfx, unlock } from "./sound.js";
 import { api, Chain, type Balance, type Config, type State } from "./net.js";
 import {
   connectWallet, dropSession, guest, lastWallet, loadSession, onWalletsChange, rememberGuest, saveSession, walletsAvailable,
@@ -26,6 +27,57 @@ let bal: Balance | null = null;
 let watching = false; // closed the welcome card to just watch
 let restored = false; // a returning player is reconnected before the welcome card can show
 let feedTop = -1;
+let lastStreak = -1;
+let lastRank = -1;
+
+// ---- ranks: read from the player's record on chain, nothing kept in the browser ----
+
+const RANKS: [number, string][] = [
+  [0, "Larva"], [100, "Worker"], [300, "Forager"], [600, "Scout"], [1000, "Guard"],
+  [1600, "Builder"], [2500, "Drone"], [4000, "Royal"], [6000, "Swarm Lord"],
+];
+type PlayerRecord = { gates: number; threaded: number; bestStreak: number };
+function rankOf(r: PlayerRecord) {
+  const xp = r.gates * 10 + r.threaded * 40 + r.bestStreak * 30;
+  let i = 0;
+  while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0]) i++;
+  const lo = RANKS[i][0];
+  const next = RANKS[i + 1];
+  return { i, name: RANKS[i][1], xp, lo, hi: next?.[0] ?? lo, next: next?.[1] ?? "" };
+}
+
+// ---- money that counts up instead of jumping ----
+
+const rolling = new Map<string, { from: number; to: number; at: number }>();
+function money(id: string, n: number | null) {
+  const el = $(id);
+  if (n === null) {
+    rolling.delete(id);
+    el.textContent = "–";
+    return;
+  }
+  const cur = rolling.get(id);
+  if (!cur) {
+    rolling.set(id, { from: n, to: n, at: 0 });
+    el.textContent = usd(n);
+    return;
+  }
+  if (cur.to === n) return;
+  rolling.set(id, { from: shownValue(cur), to: n, at: performance.now() });
+  requestAnimationFrame(roll);
+}
+const shownValue = (r: { from: number; to: number; at: number }) => {
+  const k = Math.min(1, (performance.now() - r.at) / 700);
+  return r.from + (r.to - r.from) * (1 - (1 - k) ** 3);
+};
+function roll() {
+  let more = false;
+  for (const [id, r] of rolling) {
+    $(id).textContent = usd(Math.round(shownValue(r)));
+    if (performance.now() - r.at < 700) more = true;
+  }
+  if (more) requestAnimationFrame(roll);
+}
 
 // ---- feedback -------------------------------------------------------------------
 
@@ -72,6 +124,7 @@ function showHow() {
       <li>When the price gets to that second, it <b>threads</b> your gate if it's inside the gap.</li>
       <li>Threaded gates <b>split the round's pot</b>. Tighter gaps take bigger shares. Gates under a 10% chance are <b>queens</b> and also share half the jackpot, up to 5× their stake.</li>
     </ol>
+    <p class="note">Your rank (Larva up to Swarm Lord) grows with your record on chain: gates placed, gates threaded and your best streak. Each round in a row with a threaded gate adds 10% to your share, up to 5 in a row.</p>
     <p class="note">No house: players' stakes are the prize, minus 5% (2% fee, 3% to the jackpot). Rounds lock 5 s before they start. Pulling a gate out before lock returns 90%. Every 5th round is a rush round with a bigger jackpot drip.</p>
     <div class="row"><button class="btn" value="ok">Got it</button></div>
     <div class="powered"><svg class="solmark"><use href="#sol" /></svg>Stakes and payouts settle on Solana. Rounds run on a MagicBlock rollup, so a gate lands in under a second with no fee.</div>`);
@@ -335,20 +388,28 @@ function render() {
   const s = state;
   if (s) {
     $("price").textContent = s.price ? `$${(s.price / 1e8).toFixed(2)}` : "…";
-    $("jackpot").textContent = usd(s.jackpot);
+    money("jackpot", s.jackpot);
     const me = s.me;
-    $("credit").textContent = me ? usd(me.credit) : "–";
+    money("credit", me ? me.credit : null);
     const ready = !!me && me.credit >= 10_000;
     $<HTMLButtonElement>("collect").hidden = !ready;
     $("winCard").classList.toggle("ready", ready);
-    // phones have no room for the button: the whole card collects
-    $("winLabel").textContent = ready && innerWidth <= 760 ? "Tap to collect" : "Winnings";
+    // the whole card collects
+    $("winLabel").textContent = ready ? (matchMedia("(hover: hover)").matches ? "Click to collect" : "Tap to collect") : "Winnings";
     $("streak").textContent = me ? String(me.streak) : "0";
+    document.querySelectorAll("#pips i").forEach((p, i) => p.classList.toggle("on", !!me && i < me.streak));
+    $("rank").hidden = !me;
+    if (me) {
+      const r = rankOf(me.record);
+      $("rankName").textContent = r.name;
+      $("rankNext").textContent = r.next ? `${r.hi - r.xp} XP to ${r.next}` : `${r.xp} XP`;
+      $("rankBar").style.width = `${r.next ? ((r.xp - r.lo) / (r.hi - r.lo)) * 100 : 100}%`;
+    }
     const next = s.rounds.find((r) => r.phase === "open" && r.rush && r.start > s.now);
     $("jackLabel").textContent = next ? `Jackpot · rush in ${Math.ceil(next.start - s.now)}s` : "Jackpot";
     $("jackLabel").parentElement?.classList.toggle("rush", !!next);
   }
-  $("balance").textContent = player && joined ? usd(balanceOnRollup) : "–";
+  money("balance", player && joined ? balanceOnRollup : null);
   $("welcome").hidden = !restored || !!player || watching;
   if (!$("hint").dataset.busy) restingHint();
 }
@@ -362,15 +423,33 @@ async function pollState() {
       if (lastWon >= 0 && me.record.won > lastWon) {
         const won = me.record.won - lastWon;
         toast(`+${usd(won)} · threaded${me.streak > 1 ? ` · streak ${me.streak}` : ""}`);
+        sfx.coins(won / 1e6);
+        board.payout(won / 1e6);
         $("winCard").classList.add("pop");
         setTimeout(() => $("winCard").classList.remove("pop"), 500);
       }
       lastWon = me.record.won;
+      if (lastStreak >= 0 && me.streak > lastStreak && me.streak >= 2) {
+        const n = me.streak;
+        setTimeout(() => {
+          sfx.streak(n);
+          board.banner(`Streak ${n}`, n >= 5 ? "Max streak · +50% share on your gates" : `+${n * 10}% share on your next gates`, "#e8a400");
+        }, 1300);
+      }
+      lastStreak = me.streak;
+      const rank = rankOf(me.record);
+      if (lastRank >= 0 && rank.i > lastRank) {
+        setTimeout(() => {
+          sfx.fanfare();
+          board.banner(rank.name, `Rank up · level ${rank.i + 1}`, "#7a2ee6");
+        }, 2600);
+      }
+      lastRank = rank.i;
       // drop optimistic gates once the rollup shows them
       board.pending = board.pending.filter(
         (p) => !me.hands.some((h) => h.roundId === p.roundId && h.gates.some((g) => g.tick === p.tick && g.lo === p.lo && g.hi === p.hi)),
       );
-    } else lastWon = -1;
+    } else lastWon = lastStreak = lastRank = -1;
     render();
   } catch {
     /* the next poll will try again */
@@ -447,8 +526,43 @@ async function main() {
   $<HTMLAnchorElement>("programLink").href = `https://explorer.solana.com/address/${cfg.programId}${cfg.network === "devnet" ? "?cluster=devnet" : ""}`;
   $("net").classList.toggle("main", cfg.network === "mainnet");
   board = new Board($<HTMLCanvasElement>("board"), cfg);
-  board.onPlace = (d) => void place(d);
-  board.onPull = (r, i) => void pull(r, i);
+  board.onPlace = (d) => {
+    sfx.place(d.chance, d.chance <= cfg.rules.queenMaxBps);
+    void place(d);
+  };
+  board.onPull = (r, i) => {
+    sfx.pull();
+    void pull(r, i);
+  };
+  let crowdAt = 0;
+  board.onEvent = (e) => {
+    if (e.kind === "thread") {
+      sfx.thread(e.queen, e.combo);
+      if (e.queen) setTimeout(() => sfx.fanfare(), 380);
+    } else if (e.kind === "crowd") {
+      if (performance.now() - crowdAt > 150) sfx.crowd();
+      crowdAt = performance.now();
+    } else if (e.kind === "miss") (e.near ? sfx.nearMiss : sfx.miss)();
+    else if (e.kind === "beat") sfx.beat(e.left);
+    else if (e.kind === "lock") sfx.lock();
+    else if (e.kind === "rush") sfx.rush();
+  };
+  // sound starts on the first touch or key, as browsers require
+  addEventListener("pointerdown", unlock, { capture: true });
+  addEventListener("keydown", unlock, { capture: true });
+  const muteBtn = $<HTMLButtonElement>("mute");
+  const showMute = () => {
+    muteBtn.classList.toggle("muted", isMuted());
+    muteBtn.setAttribute("aria-pressed", String(isMuted()));
+    muteBtn.setAttribute("aria-label", isMuted() ? "Sound off" : "Sound on");
+    muteBtn.title = isMuted() ? "Sound off (M)" : "Sound on (M)";
+  };
+  showMute();
+  muteBtn.addEventListener("click", () => {
+    setMuted(!isMuted());
+    showMute();
+    sfx.click();
+  });
   board.onHint = hint;
 
   $("who").addEventListener("click", () => (player ? showAccount() : showConnect()));
@@ -466,7 +580,8 @@ async function main() {
   // 1–4 pick the stake, Q W E the gap size
   addEventListener("keydown", (e) => {
     if (sheet().open || e.metaKey || e.ctrlKey || e.altKey) return;
-    const gap = ({ q: "wide", w: "medium", e: "tight" } as Record<string, GapSize>)[e.key.toLowerCase()];
+    if (e.key.toLowerCase() === "m") return $("mute").click();
+    const gap = ({ q: "wide", w: "medium", e: "tight" } as { [k: string]: GapSize })[e.key.toLowerCase()];
     const chip = gap
       ? document.querySelector<HTMLButtonElement>(`.chip[data-gap="${gap}"]`)
       : document.querySelectorAll<HTMLButtonElement>(".chip[data-stake]")[Number(e.key) - 1];
@@ -480,12 +595,14 @@ async function main() {
   document.querySelectorAll<HTMLButtonElement>(".chip[data-stake]").forEach((c) =>
     c.addEventListener("click", () => {
       stake = Number(c.dataset.stake);
+      sfx.click();
       document.querySelectorAll(".chip[data-stake]").forEach((x) => x.classList.toggle("on", x === c));
     }),
   );
   document.querySelectorAll<HTMLButtonElement>(".chip[data-gap]").forEach((c) =>
     c.addEventListener("click", () => {
       board.gap = c.dataset.gap as GapSize;
+      sfx.click();
       document.querySelectorAll(".chip[data-gap]").forEach((x) => x.classList.toggle("on", x === c));
     }),
   );

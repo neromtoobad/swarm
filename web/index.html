@@ -34,6 +34,9 @@
     <span class="coin"><svg><use href="#sol" /></svg></span><span id="price">…</span><small>SOL/USD</small>
   </div>
   <nav>
+    <button class="btn ghost icon" id="mute" type="button" aria-label="Sound on" aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="spk" d="M3 8h3l4-3.5v11L6 12H3z" /><path class="on" d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10" /><path class="off" d="M13.5 7.5l5 5M18.5 7.5l-5 5" /></svg>
+    </button>
     <a href="/stats" class="link">Stats</a>
     <button class="btn ghost" id="how" type="button">How it works</button>
     <button class="btn" id="who" type="button">Connect</button>
@@ -66,9 +69,13 @@
     </div>
     <div class="pair">
       <div class="card you">
+        <div class="rank" id="rank" hidden title="Your rank grows with your record on chain: gates placed, gates threaded and best streak">
+          <div class="rank-top"><b id="rankName">Larva</b><small id="rankNext"></small></div>
+          <div class="bar"><i id="rankBar"></i></div>
+        </div>
         <div class="row"><small>Balance</small><b id="balance">–</b></div>
         <div class="row win" id="winCard"><small id="winLabel">Winnings</small><span><b id="credit">–</b><button class="mini" id="collect" type="button" hidden>Collect</button></span></div>
-        <div class="row best"><small>Streak</small><b id="streak">0</b></div>
+        <div class="row best"><small>Streak</small><span><span class="pips" id="pips" title="Each round in a row with a threaded gate adds 10% to your share, up to 5"><i></i><i></i><i></i><i></i><i></i></span><b id="streak">0</b></span></div>
       </div>
       <div class="card stake">
         <small>Stake per gate</small>

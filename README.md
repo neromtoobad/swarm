@@ -38,6 +38,7 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:162-173`, `programs/swarm/src/lib.rs:302-311` | `npm run test:math` |
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
 | Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:30-31` | Play as guest in the live app |
+| Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:458`, `web/src/main.ts:40`, `web/src/sound.ts:94` | Play a round in the live app |
 | House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:48`, `web/src/stats.ts:37`, `:48` | [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) |
 
 ## What's real

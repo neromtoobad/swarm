@@ -89,16 +89,20 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .jack .stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, #9945ff, #14f195); }
 .jack.rush small { color: var(--mint); }
 .jack.pop b { animation: pop 0.45s var(--ease); }
-.you .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 28px; }
-.you .row + .row { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
-.you .row small { font-size: 13px; }
-.you .row b { font: 500 18px "Geist Mono", monospace; font-variant-numeric: tabular-nums; }
+.you { display: flex; flex-wrap: wrap; }
+.you .rank { flex: 0 0 100%; margin-bottom: 12px; }
+.you .row { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.you .row + .row { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--hair); }
+.you .row.best { flex: 0 0 auto; }
+.you .row small { font-size: 12px; }
+.you .row b { font: 500 17px "Geist Mono", monospace; font-variant-numeric: tabular-nums; }
 .you .row span { display: inline-flex; align-items: center; gap: 8px; }
 .win b { color: var(--win); }
 .win.ready { cursor: pointer; }
+.win.ready small { color: var(--accent-ink); font-weight: 600; }
 .win.pop b { display: inline-block; animation: pop 0.45s var(--ease); }
 @keyframes pop { 40% { transform: scale(1.1); } }
-.mini { font: 600 12px Geist, sans-serif; color: var(--accent-ink); background: var(--accent-soft); border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.mini { display: none; font: 600 12px Geist, sans-serif; color: var(--accent-ink); background: var(--accent-soft); border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
 .mini:hover { background: #ece2ff; }
 .stake small { margin-bottom: 8px; }
 .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -106,6 +110,21 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .chip:hover { border-color: var(--faint); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .gap-label { margin: 12px 0 8px; }
+.btn.icon { padding: 7px 9px; display: inline-flex; align-items: center; }
+.btn.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.btn.icon .spk { fill: currentColor; }
+.btn.icon .off, .btn.icon.muted .on { display: none; }
+.btn.icon.muted .off { display: inline; }
+.btn.icon.muted { color: var(--faint); }
+.rank { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
+.rank-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rank-top b { font: 600 14px Geist, sans-serif; }
+.rank-top small { font: 400 11px "Geist Mono", monospace; color: var(--muted); white-space: nowrap; }
+.rank .bar { height: 5px; margin-top: 8px; border-radius: 3px; background: var(--hair); overflow: hidden; }
+.rank .bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--mint)); transition: width 0.8s var(--ease); }
+.pips { display: inline-flex; gap: 3px; }
+.pips i { width: 7px; height: 12px; border-radius: 2px; background: var(--hair); transition: background 0.3s, transform 0.3s var(--ease); }
+.pips i.on { background: linear-gradient(180deg, #ffc531, #ff7a1a); transform: scaleY(1.1); }
 .chips.gaps { grid-template-columns: repeat(3, 1fr); }
 .gaps .chip { font: 500 13px Geist, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 0; }
 .gaps .chip i { font: 400 10px "Geist Mono", monospace; font-style: normal; color: var(--muted); }
@@ -175,9 +194,13 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   .sep, .built, #how, .link, .price small { display: none; }
   .price { margin-left: auto; }
   .price #price { font-size: 15px; }
-  nav { margin-left: 0; }
+  nav { margin-left: auto; }
   .btn { padding: 7px 11px; font-size: 13px; }
-  .who-kind { display: none; }
+  .who-kind, .price { display: none; }
+  .you { flex-wrap: wrap; }
+  .you .rank { flex: 0 0 100%; padding-bottom: 8px; margin-bottom: 8px; }
+  .rank .bar { margin-top: 6px; }
+  .pips { display: none; }
   #who { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .price .coin { display: none; }
   nav { min-width: 0; }
