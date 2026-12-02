@@ -1,0 +1,16 @@
+# local notes and judge self-runs
+HACK.md
+JUDGE-SELF.md
+# build output
+target/
+node_modules/
+.anchor/
+test-ledger/
+magicblock-test-storage/
+*.log
+# keys and secrets
+.env
+*.keypair.json
+keys/
+web/chain.js
+.DS_Store
