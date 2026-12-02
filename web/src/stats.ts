@@ -51,7 +51,7 @@ async function refresh() {
   $("proof").innerHTML = `
     <span>Program <a href="${explorer(s.programId, s.network)}" target="_blank" rel="noopener"><code>${s.programId}</code></a></span>
     <span>Arena <a href="${explorer(s.arena, s.network)}" target="_blank" rel="noopener"><code>${s.arena}</code></a> · since ${new Date(s.since).toUTCString()}</span>
-    ${s.players.houseBots ? `<span>House bots are devnet-only wallets run by the keeper so the board is never empty. They follow the same rules and are labelled everywhere.</span>` : ""}`;
+    ${s.players.houseBots ? `<span>House bots are devnet-only wallets run by the keeper so the board is never empty. They place gates through the same program with the same rules, and are marked in the player counts and the winners table here.</span>` : ""}`;
 }
 
 void refresh();

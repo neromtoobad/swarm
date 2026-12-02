@@ -78,7 +78,7 @@ function showConnect() {
   const devnet = cfg.network === "devnet";
   openSheet(
     `<h2>${devnet ? "Play on devnet" : "Connect a wallet"}</h2>
-    ${devnet ? `<p>Test tokens only, nothing real at stake. The guest wallet lives in this browser and needs nothing installed.</p>` : ""}
+    ${devnet ? `<p>Test tokens only, nothing real at stake. The guest wallet lives in this browser and needs nothing installed. A few house bots play too, so the board is never empty.</p>` : ""}
     <div class="list">
       ${devnet ? `<button class="btn" data-guest type="button">Play as guest</button>` : ""}
       ${wallets.map((w, i) => `<button class="btn ghost" data-wallet="${i}" type="button"><img src="${w.icon}" alt="" />${w.name}</button>`).join("")}
@@ -432,7 +432,8 @@ async function main() {
   await restore();
   void pollBalance();
   try {
-    if (!localStorage.getItem("swarm.seenHow")) {
+    // ?intro=0 opens straight onto the board (links for judges, screenshots)
+    if (!localStorage.getItem("swarm.seenHow") && new URLSearchParams(location.search).get("intro") !== "0") {
       localStorage.setItem("swarm.seenHow", "1");
       if (!player) showHow();
     }
