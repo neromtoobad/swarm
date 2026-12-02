@@ -30,8 +30,8 @@ b { font-weight: 600; }
 
 /* ---- header ---- */
 header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
-.logo { display: flex; align-items: center; gap: 8px; font: 700 18px Geist, sans-serif; letter-spacing: -0.3px; text-decoration: none; }
-.logo img { display: block; border-radius: 7px; }
+.logo { display: flex; align-items: center; gap: 8px; font: 800 17px/1 Unbounded, Geist, sans-serif; letter-spacing: -0.02em; text-decoration: none; }
+.logo img { display: block; }
 .sep { width: 1px; height: 20px; background: var(--line); }
 .solmark { width: 16px; height: 13px; flex: none; }
 .built { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; font-size: 13px; }
@@ -132,7 +132,8 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
 /* ---- phones ---- */
 @media (max-width: 760px) {
   header { gap: 8px; padding: 10px 12px; }
-  .logo { font-size: 17px; }
+  .logo { font-size: 15px; gap: 6px; }
+  .logo img { width: 26px; height: 26px; }
   .sep, .built, #how, .link, .price small { display: none; }
   .price { margin-left: auto; }
   .price #price { font-size: 15px; }
