@@ -16,6 +16,8 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | Press **Connect → Play as guest** (no wallet or install) | A devnet wallet with $100 of test tokens, created and moved onto the rollup in one transaction |
 | Press inside an open round, drag up or down, let go | "Gate placed · NN% chance". The chance is computed by the program, not the browser |
 | Wait for that round to play out (≤ 45 s) | Your gate turns green if the price threaded it; Winnings goes up; tap it to collect |
+| After a win, press **Share this win** | Your card, drawn on the server from that round's `Paid` event: payout, the gate's chance, the recorded SOL price at that second. Its `/w/…` link previews as that card on X |
+| Open the [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fkeeper-production-5d1aa693.up.railway.app%2Fapi%2Factions%2Fjoin&cluster=devnet) with a devnet wallet | A Solana Action with a **Join SWARM** button: one signature opens your player account and puts 100 test USDC on the rollup, then **Play now** |
 | Open [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) | Rounds, gates, staked, paid, fees and top winners read from the chain, with explorer links |
 | `curl https://keeper-production-5d1aa693.up.railway.app/api/health` | `lastRecordAgeMs` under 2000: the keeper is recording a price every second |
 | `npx tsx tools/check-live.ts` | 14 PASS lines (program, delegation, oracle, vault solvency, keeper, one fresh tx per step of a round). Saved runs are in [evidence/](evidence) |
@@ -39,6 +41,8 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
 | Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:30-31` | Play as guest in the live app |
 | Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:458`, `web/src/main.ts:40`, `web/src/sound.ts:94` | Play a round in the live app |
+| Share cards show only paid wins: each comes from a `Paid` event in a pay transaction the keeper sent and saw confirmed, and the card link carries its facts sealed with an HMAC, so nobody can make a card for a win that didn't happen | `keeper/src/wins.ts:52`, `:87`, `:113`; `keeper/src/crank.ts:128` | Change one character of a `/w/…` link: the page falls back to the plain SWARM card |
+| The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:210-235`, `:300-317` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fkeeper-production-5d1aa693.up.railway.app%2Fapi%2Factions%2Fjoin&cluster=devnet) |
 | House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:48`, `web/src/stats.ts:37`, `:48` | [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) |
 
 ## What's real
@@ -61,6 +65,8 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 - **Browser-extension wallets, tested end to end.** Wallet-standard connect (Phantom, Solflare, Backpack) and the fast-play session flow are written; the session flow is tested in the program tests and by script, and the app is tested end to end with the guest wallet, not yet with an installed extension.
 - **Demo video** and a custom domain.
 - The keeper's recent-rounds list on `/stats` is kept in memory and restarts empty after a deploy; the totals come from the chain.
+- **Blinks unfurling inside X.** X shows a Blink inline only once Dialect's registry approves the domain; until then the share link previews as a card and the Blink opens on dial.to.
+- A win card's link to its pay transaction is kept in memory; after a redeploy the card still opens (its facts are in the link) and links to the player account instead.
 
 ## Judging criteria
 
@@ -97,6 +103,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 
 - **MagicBlock ephemeral rollups** are the core: rounds, ledger and players are delegated with `#[ephemeral]` and `delegate_*` (`programs/swarm/src/lib.rs:95`, `:214-260`); stakes sit in MagicBlock ephemeral SPL custody (`programs/swarm/src/custody.rs`); the price is the rollup's oracle feed; tokens move with the SDK's shuttle `withdrawSpl` / `delegateSpl` (`web/src/net.ts:199-204`); fast play uses MagicBlock session keys (`programs/swarm/src/lib.rs:498`).
 - **Solana devnet** base layer for accounts, custody and delegation.
+- **Solana Actions and Blinks**: `/actions.json` and `/api/actions/join` serve a Join action with the spec's CORS, `X-Action-Version` and `X-Blockchain-Ids` headers (`keeper/src/api.ts:36-44`, `:300-317`).
 
 ## Trust model
 
@@ -107,6 +114,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 - **Fast play:** the session key lives in the browser for 12 hours. The program lets it act only for its own wallet, and it can spend stakes only through the SPL approval the wallet signed (`web/src/main.ts:213`).
 - **Guest wallets** (devnet only) are keypairs stored in the browser's localStorage. Clearing site data loses the test tokens.
 - **House bots** (devnet only) are 4 keeper-run wallets placing gates through the same program and rules.
+- **Join Blink** (devnet only): the faucet signs before the player does, so Blink joins share one budget of 20 an hour instead of the per-network limit (Blink clients call through a proxy). A signed join that is never sent costs nothing; spamming the endpoint can only use up that hour's Blink budget.
 
 ## Run it
 
