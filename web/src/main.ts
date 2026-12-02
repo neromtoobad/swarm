@@ -387,8 +387,8 @@ async function pollFeed() {
     $("feed").innerHTML = list
       .map((r) => {
         const paid = r.winnersPool + r.queensPool;
-        const what = r.void ? "Void, stakes refunded" : r.gates ? `${r.threaded} of ${r.gates} gate${r.gates === 1 ? "" : "s"} threaded` : "No gates";
-        const sol = r.closing ? ` · SOL $${(r.closing / 1e8).toFixed(2)}` : "";
+        const what = r.void ? "Void, refunded" : r.gates ? `${r.threaded} of ${r.gates} threaded` : "No gates";
+        const sol = r.closing && !r.void ? ` · SOL $${(r.closing / 1e8).toFixed(2)}` : "";
         return `<li class="${feedTop >= 0 && r.roundId > feedTop ? "new" : ""}"><span class="id">#${String(r.roundId).slice(-3)}</span><span>${what}${sol}</span><span class="paid${paid ? "" : " none"}">${paid ? usd(paid) : "–"}</span></li>`;
       })
       .join("");
