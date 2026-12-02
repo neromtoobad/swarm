@@ -55,6 +55,13 @@ export class Board {
   onPull: (roundId: number, index: number) => void = () => undefined;
   onHint: (text: string) => void = () => undefined;
   draft: Draft | null = null;
+  // the mouse over the board, for the gate preview (mouse only: phones have no hover)
+  private hover: { x: number; y: number } | null = null;
+  // gates the price has already reached, so each pass is celebrated once
+  private seen = new Set<string>();
+  private rings: { t: number; p: number; at: number; mine: boolean }[] = [];
+  private sparks: { t: number; p: number; at: number; vx: number; vy: number; color: string }[] = [];
+  private floats: { t: number; p: number; at: number; text: string }[] = [];
 
   constructor(
     private cv: HTMLCanvasElement,
@@ -67,6 +74,7 @@ export class Board {
     cv.addEventListener("pointerdown", (e) => this.down(e));
     cv.addEventListener("pointermove", (e) => this.move(e));
     cv.addEventListener("pointerup", (e) => this.up(e));
+    cv.addEventListener("pointerleave", () => (this.hover = null));
     cv.addEventListener("pointercancel", () => {
       this.drag = null;
       this.draft = null;
@@ -75,14 +83,17 @@ export class Board {
   }
 
   now = () => Date.now() / 1000 + this.offset;
+  /** true once the line has its past drawn, so the trail is only fetched once */
+  get hasPast() {
+    return this.history.length >= 3;
+  }
 
   push(state: State) {
     this.state = state;
     this.offset = state.now - Date.now() / 1000;
     if (this.history.length < 3) {
-      // first load: draw the seconds the rollup already recorded, so the line has a past
-      const seen = state.rounds
-        .flatMap((r) => r.prices.map((p, k) => ({ t: r.start + k, p })))
+      // first load: draw the line's past, from the keeper's trail or the rollup's recorded seconds
+      const seen = (state.trail?.length ? state.trail : state.rounds.flatMap((r) => r.prices.map((p, k) => ({ t: r.start + k, p }))))
         .filter((x): x is { t: number; p: number } => x.p !== null && x.t < state.now - 0.5)
         .sort((a, b) => a.t - b.t);
       this.history = [...seen, ...this.history];
@@ -183,7 +194,10 @@ export class Board {
   }
 
   private move(e: PointerEvent) {
-    if (!this.drag) return;
+    if (!this.drag) {
+      this.hover = e.pointerType === "mouse" ? this.local(e) : null;
+      return;
+    }
     const { x, y } = this.local(e);
     if (Math.hypot(x - this.drag.x, y - this.drag.y) > 6) this.drag.moved = true;
     if (this.drag.moved) this.drag.half = Math.max(3 / this.ppu, Math.abs(y - this.drag.y) / this.ppu);
@@ -261,7 +275,100 @@ export class Board {
     this.drawPriceLine(now, ts);
     for (const r of s.rounds) this.drawGates(r, now);
     this.drawPending(now);
+    this.drawHover(now);
     this.drawDraft(now);
+    this.drawEffects(now);
+  }
+
+  /**
+   * The moment the price reaches a gate: a green ring if it threads, and sparks
+   * if the gate is yours. It judges with the price the keeper recorded on chain
+   * for that second, the same number the program scores with (lo <= p <= hi),
+   * so the board never celebrates a gate the program will call a miss.
+   */
+  private passCheck(r: RoundView, g: Gate, now: number, mine: boolean) {
+    const at = r.start + g.tick;
+    if (now < at || now - at > 5) return;
+    const key = `${r.roundId}:${g.tick}:${g.user}:${g.lo}:${g.hi}`;
+    if (this.seen.has(key)) return;
+    const p = r.prices[g.tick];
+    if (p === null || p === undefined) return; // not recorded yet
+    if (this.seen.size > 2000) this.seen.clear();
+    this.seen.add(key);
+    if (p < g.lo || p > g.hi) return;
+    this.rings.push({ t: at, p, at: now, mine });
+    if (!mine) return;
+    const colors = [SOL_PURPLE, SOL_GREEN, "#ffc531"];
+    for (let i = 0; i < 26; i++) {
+      const a = (Math.PI * 2 * i) / 26 + Math.random() * 0.3;
+      const v = 60 + Math.random() * 110;
+      this.sparks.push({ t: at, p, at: now, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, color: colors[i % 3] });
+    }
+    this.floats.push({ t: at, p, at: now, text: "Threaded" });
+  }
+
+  private drawEffects(now: number) {
+    const c = this.ctx;
+    const th = this.theme;
+    this.rings = this.rings.filter((r) => now - r.at < 0.9);
+    for (const r of this.rings) {
+      const age = (now - r.at) / 0.9;
+      c.globalAlpha = 1 - age;
+      c.strokeStyle = th.win;
+      c.lineWidth = r.mine ? 2.5 : 1.5;
+      c.beginPath();
+      c.arc(this.xAt(r.t), this.yAt(r.p), (r.mine ? 8 : 5) + age * (r.mine ? 34 : 16), 0, Math.PI * 2);
+      c.stroke();
+    }
+    this.sparks = this.sparks.filter((s) => now - s.at < 1);
+    for (const s of this.sparks) {
+      const age = now - s.at;
+      c.globalAlpha = Math.max(0, 1 - age);
+      c.fillStyle = s.color;
+      const x = this.xAt(s.t) + s.vx * age;
+      const y = this.yAt(s.p) + s.vy * age + 160 * age * age;
+      c.beginPath();
+      c.arc(x, y, 3 * (1 - age * 0.5), 0, Math.PI * 2);
+      c.fill();
+    }
+    this.floats = this.floats.filter((f) => now - f.at < 1.6);
+    for (const f of this.floats) {
+      const age = (now - f.at) / 1.6;
+      c.globalAlpha = age < 0.7 ? 1 : 1 - (age - 0.7) / 0.3;
+      c.font = `700 16px ${SANS}`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      const fx = this.xAt(f.t);
+      const fy = this.yAt(f.p) - 44 - age * 34;
+      c.lineWidth = 5;
+      c.lineJoin = "round";
+      c.strokeStyle = "#fff";
+      c.strokeText(f.text, fx, fy);
+      c.fillStyle = th.win;
+      c.fillText(f.text, fx, fy);
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** On a mouse, a faint gate follows the pointer over open rounds with its chance, before any click. */
+  private drawHover(now: number) {
+    const h = this.hover;
+    const s = this.state;
+    if (!h || !s || this.drag || this.draft) return;
+    const t = this.tAt(h.x);
+    const round = this.roundAt(t);
+    if (!round || now >= round.start - this.cfg.lockSecs) return;
+    const tick = Math.max(1, Math.min(this.cfg.roundSecs, Math.round(t - round.start)));
+    const secs = round.start + tick - now;
+    const half = sigmaOver(s.price, secs, this.vol()) * 0.6;
+    const centre = this.pAt(h.y);
+    const lo = Math.round(centre - half);
+    const hi = Math.round(centre + half);
+    const x = this.xAt(round.start + tick);
+    this.gateShape(x, lo, hi, "draft", 0.55);
+    const chance = chanceBps(s.price, lo, hi, secs, this.vol()) / 100;
+    const text = this.canPlay ? `${chance < 10 ? chance.toFixed(1) : Math.round(chance)}% · press and drag` : "Join to place a gate here";
+    this.tag(x, this.yAt(hi) - 32, text, "ink", "center");
   }
 
   private drawRows() {
@@ -413,7 +520,8 @@ export class Board {
     const label = fmtPrice(last.p, 0.01 * PRICE_UNIT);
     c.font = `500 12px ${MONO}`;
     const tw = c.measureText(label).width + 14;
-    const tx = Math.min(this.w - tw - 4, hx + 24);
+    // to the left of the bee, so it never hides the gates coming up
+    const tx = Math.max(4, hx - tw - 22);
     c.fillStyle = th.ink;
     roundRect(c, tx, hy - 12, tw, 24, 6);
     c.fill();
@@ -564,12 +672,14 @@ export class Board {
       const x = this.xAt(r.start + g.tick);
       if (x < -20 || x > this.w + 20) continue;
       const passed = now >= r.start + g.tick;
+      if (!scored) this.passCheck(r, g, now, false);
       if (scored) this.gateShape(x, g.lo, g.hi, g.threaded ? "won" : "lost", g.threaded ? 0.8 : 0.35);
       else this.gateShape(x, g.lo, g.hi, "crowd", passed ? 0.5 : 0.9);
     }
     for (const g of mine) {
       const x = this.xAt(r.start + g.tick);
       const queen = g.chanceBps <= this.cfg.rules.queenMaxBps;
+      if (!scored) this.passCheck(r, g, now, true);
       if (scored && !g.threaded) {
         this.gateShape(x, g.lo, g.hi, "mine", 0.3);
         continue;
