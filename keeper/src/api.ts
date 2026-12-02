@@ -9,6 +9,7 @@ import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { decodeEphemeralAta } from "@magicblock-labs/ephemeral-rollups-sdk";
 import { ata, NETWORK, playerPda, ROOT, type ArenaFile } from "./chain.js";
 import { DELEGATION_PROGRAM_ID, ephemeralAta } from "./custody.js";
+import { genericCard, pct, png, short, usd, winCard } from "./card.js";
 import type { Crank } from "./crank.js";
 import { checkReturnedJoin, DEVNET_FAUCET_LAMPORTS, DEVNET_FAUCET_TOKENS, joinTx } from "./join.js";
 import * as pricing from "./pricing.js";
@@ -30,6 +31,17 @@ const TYPES: Record<string, string> = {
 };
 const JOINS_PER_HOUR = Number(process.env.SWARM_JOINS_PER_HOUR || 60);
 const JOINS_PER_IP_HOUR = 3;
+/** Blink joins arrive through the Blink client's proxy, so they share one hourly budget instead of a per-IP one. */
+const BLINK_JOINS_PER_HOUR = Number(process.env.SWARM_BLINK_JOINS_PER_HOUR || 20);
+const DEVNET_CHAIN = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+const ACTION_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET,POST,PUT,OPTIONS",
+  "access-control-allow-headers": "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Action-Version, X-Blockchain-Ids",
+  "access-control-expose-headers": "X-Action-Version, X-Blockchain-Ids",
+  "x-action-version": "2.4",
+  "x-blockchain-ids": DEVNET_CHAIN,
+};
 
 export type ApiDeps = {
   arenaFile: ArenaFile;
@@ -169,13 +181,13 @@ export function serve(port: number, d: ApiDeps): http.Server {
     keeperSol: (await d.base.getBalance(d.keeper.publicKey)) / 1e9,
   });
 
-  async function startJoin(user: PublicKey, ip: string) {
+  async function startJoin(user: PublicKey, ip: string, perIp = JOINS_PER_IP_HOUR) {
     if (!d.admin) throw new HttpError(404, "joining through the keeper is devnet only");
     if (await d.base.getAccountInfo(playerPda(arena, user))) return { joined: true };
     const hourAgo = Date.now() - 3_600_000;
     while (joins.length && joins[0].at < hourAgo) joins.shift();
     if (joins.length >= JOINS_PER_HOUR) throw new HttpError(429, "Lots of people joining right now. Try again in a few minutes");
-    if (joins.filter((j) => j.ip === ip).length >= JOINS_PER_IP_HOUR) throw new HttpError(429, "This network joined a few times already. Try again later");
+    if (joins.filter((j) => j.ip === ip).length >= perIp) throw new HttpError(429, "This network joined a few times already. Try again later");
     const tx = await joinTx(d.program, arena, mint, validator, {
       user,
       payer: d.admin.publicKey,
@@ -186,7 +198,81 @@ export function serve(port: number, d: ApiDeps): http.Server {
     const message = tx.serializeMessage();
     pendingJoins.set(user.toBase58(), { message, at: Date.now() });
     joins.push({ ip, at: Date.now() });
-    return { tx: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
+    return { tx: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"), built: tx };
+  }
+
+  /**
+   * The Join Blink: the same devnet join transaction, already signed by the
+   * faucet (it pays the fees and mints the test USDC), so the player's wallet
+   * adds its signature and sends it. The message is fixed by the faucet's
+   * signature, so the wallet can't change what it does.
+   */
+  async function blinkJoin(user: PublicKey, origin: string, cardId: string) {
+    if (!PublicKey.isOnCurve(user.toBytes())) throw new HttpError(400, "That account can't sign: use a wallet address");
+    const r = await startJoin(user, "blink", BLINK_JOINS_PER_HOUR);
+    const tx = "built" in r ? r.built : undefined;
+    if (!tx) throw new HttpError(422, "This wallet already plays SWARM. Open the board to play");
+    tx.partialSign(d.admin!);
+    pendingJoins.delete(user.toBase58());
+    return {
+      type: "transaction",
+      transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
+      message: "Joining SWARM: your player account opens and 100 test USDC moves onto the rollup for you to stake",
+      links: {
+        next: {
+          type: "inline",
+          action: {
+            type: "action",
+            icon: `${origin}${cardId ? `/card/${cardId}.png?sq=1` : "/card.png?sq=1"}`,
+            title: "You're in",
+            description: "Your player account is open with 100 test USDC on the rollup. Open the board with this wallet to place gates.",
+            label: "Play now",
+            links: { actions: [{ type: "external-link", label: "Play now", href: `${origin}/?intro=0` }] },
+          },
+        },
+      },
+    };
+  }
+
+  function blinkCard(origin: string, cardId: string) {
+    const w = cardId ? d.wins.open(cardId) : null;
+    return {
+      type: "action",
+      icon: `${origin}${w ? `/card/${cardId}.png?sq=1` : "/card.png?sq=1"}`,
+      title: w ? `${short(w.user)} won ${usd(w.amount)} on a ${pct(w.chanceBps)} gate` : "SWARM: thread the SOL price",
+      description:
+        "20-second SOL price rounds where players split the pot, on a MagicBlock rollup. One signature opens your player account and moves 100 test USDC (devnet) onto the rollup. No SOL needed.",
+      label: "Join SWARM",
+      links: { actions: [{ type: "transaction", label: "Join SWARM", href: `/api/actions/join${cardId ? `/${cardId}` : ""}` }] },
+    };
+  }
+
+  function sharePage(origin: string, cardId: string): string {
+    const w = d.wins.open(cardId);
+    const img = `${origin}${w ? `/card/${cardId}.png` : "/card.png"}`;
+    const title = w ? `${short(w.user)} won ${usd(w.amount)} threading a ${pct(w.chanceBps)} gate on SWARM` : "SWARM: thread the SOL price";
+    const desc = w
+      ? `Round ${w.roundId}: the SOL price passed through their gate at second ${w.tick}. Players split the pot, paid on Solana.`
+      : "Drop a gate ahead of the live SOL price. If the price passes through it, you split the round's pot.";
+    const blink = `https://dial.to/?action=${encodeURIComponent(`solana-action:${origin}/api/actions/join${w ? `/${cardId}` : ""}`)}&cluster=devnet`;
+    const er = encodeURIComponent(d.arenaFile.er);
+    const verify = w?.sig
+      ? `https://explorer.solana.com/tx/${w.sig}?cluster=custom&customUrl=${er}`
+      : w
+        ? `https://explorer.solana.com/address/${playerPda(arena, new PublicKey(w.user)).toBase58()}?cluster=custom&customUrl=${er}`
+        : "";
+    const e = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${e(title)}</title><meta name="description" content="${e(desc)}">
+<meta property="og:type" content="website"><meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(desc)}">
+<meta property="og:image" content="${e(img)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${e(title)}"><meta name="twitter:description" content="${e(desc)}"><meta name="twitter:image" content="${e(img)}">
+<link rel="icon" href="/logo.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/share.css"></head>
+<body><main><img class="card" src="${e(img)}" alt="${e(title)}" width="1200" height="630">
+<h1>${e(w ? `${usd(w.amount)} on a ${pct(w.chanceBps)} gate` : "Thread the SOL price")}</h1><p>${e(desc)}</p>
+<div class="acts"><a class="btn" href="/?intro=0">Play SWARM</a><a class="btn ghost" href="${e(blink)}" target="_blank" rel="noopener">Join with a wallet (Blink)</a></div>
+${verify ? `<p class="small"><a href="${e(verify)}" target="_blank" rel="noopener">${w?.sig ? "See the pay transaction" : "See the player account"} on the explorer</a> · devnet test USDC</p>` : ""}
+</main></body></html>`;
   }
 
   async function finishJoin(user: PublicKey, signed: string) {
@@ -209,7 +295,39 @@ export function serve(port: number, d: ApiDeps): http.Server {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
+    const proto = String(req.headers["x-forwarded-proto"] ?? "http").split(",")[0].trim();
+    const origin = `${proto}://${req.headers["x-forwarded-host"] ?? req.headers.host ?? "localhost"}`;
+    const action = url.pathname === "/actions.json" || url.pathname.startsWith("/api/actions/");
     try {
+      if (action && req.method === "OPTIONS") {
+        res.writeHead(204, ACTION_HEADERS);
+        return res.end();
+      }
+      if (url.pathname === "/actions.json") {
+        return json(res, 200, { rules: [{ pathPattern: "/w/*", apiPath: "/api/actions/join/*" }, { pathPattern: "/", apiPath: "/api/actions/join" }] }, ACTION_HEADERS);
+      }
+      const am = url.pathname.match(/^\/api\/actions\/join(?:\/([A-Za-z0-9_-]+))?$/);
+      if (am) {
+        const cardId = am[1] ?? "";
+        if (req.method === "POST") {
+          const body = await readJson(req);
+          return json(res, 200, await blinkJoin(new PublicKey(body.account ?? ""), origin, cardId), ACTION_HEADERS);
+        }
+        return json(res, 200, blinkCard(origin, cardId), ACTION_HEADERS);
+      }
+      const cm = url.pathname.match(/^\/card(?:\/([A-Za-z0-9_-]+))?\.png$/);
+      if (cm) {
+        const w = cm[1] ? d.wins.open(cm[1]) : null;
+        const sq = url.searchParams.get("sq") === "1";
+        const img = await png(`${w ? cm[1] : "generic"}${sq ? ":sq" : ""}`, () => (w ? winCard(w, sq) : genericCard(sq)));
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400", "access-control-allow-origin": "*" });
+        return res.end(img);
+      }
+      const wm = url.pathname.match(/^\/w\/([A-Za-z0-9_-]+)$/);
+      if (wm) {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" });
+        return res.end(sharePage(origin, wm[1]));
+      }
       if (url.pathname === "/api/config") return json(res, 200, config());
       if (url.pathname === "/api/state") {
         const me = url.searchParams.get("me");
@@ -235,7 +353,9 @@ export function serve(port: number, d: ApiDeps): http.Server {
       if (url.pathname === "/api/join" && req.method === "POST") {
         const body = await readJson(req);
         const user = new PublicKey(body.user);
-        return json(res, 200, body.signed ? await finishJoin(user, body.signed) : await startJoin(user, ip));
+        if (body.signed) return json(res, 200, await finishJoin(user, body.signed));
+        const r = await startJoin(user, ip);
+        return json(res, 200, "tx" in r ? { tx: r.tx } : r);
       }
       if (url.pathname === "/api/wins") {
         // a player's recent paid wins, each with a sealed card id for sharing
@@ -245,9 +365,11 @@ export function serve(port: number, d: ApiDeps): http.Server {
       if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "no such endpoint" });
       return file(res, url.pathname);
     } catch (e) {
-      if (e instanceof HttpError) return json(res, e.status, { error: e.message });
-      d.log("api", url.pathname, String(e).slice(0, 200));
-      return json(res, 400, { error: String(e instanceof Error ? e.message : e).slice(0, 200) });
+      const message = String(e instanceof Error ? e.message : e).slice(0, 200);
+      if (!(e instanceof HttpError)) d.log("api", url.pathname, String(e).slice(0, 200));
+      const status = e instanceof HttpError ? e.status : 400;
+      // Blink clients show `message`; the app reads `error`
+      return action ? json(res, status, { message }, ACTION_HEADERS) : json(res, status, { error: message });
     }
   });
   server.listen(port, () => d.log(`listening on :${port}`));
@@ -268,12 +390,12 @@ async function tokenAmount(c: Connection, account: PublicKey): Promise<number> {
   return info && info.data.length >= 72 ? Number(info.data.readBigUInt64LE(64)) : 0;
 }
 
-function json(res: http.ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" });
+function json(res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", ...headers });
   res.end(JSON.stringify(body));
 }
 
-function readJson(req: http.IncomingMessage): Promise<{ user: string; signed?: string }> {
+function readJson(req: http.IncomingMessage): Promise<{ user: string; signed?: string; account?: string }> {
   return new Promise((resolve, reject) => {
     let raw = "";
     req.on("data", (c) => {

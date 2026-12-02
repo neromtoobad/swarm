@@ -1,0 +1,14 @@
+/* The share page for a win card: the card, one line, two ways in. */
+:root { --bg: #f6f6f9; --card: #fff; --ink: #14121a; --muted: #6b6878; --line: #e7e5ee; --accent: #9945ff; --accent-ink: #7a2ee6; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+.card { width: 100%; height: auto; display: block; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+h1 { font-size: 28px; line-height: 1.2; font-weight: 600; margin: 28px 0 8px; letter-spacing: -0.01em; }
+p { color: var(--muted); margin: 0 0 20px; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 12px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 600; }
+.btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+.btn:hover { background: var(--accent-ink); color: #fff; }
+.small { font-size: 14px; }
+.small a { color: var(--accent-ink); }
