@@ -105,6 +105,11 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .chip { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 0; font: 500 13px "Geist Mono", monospace; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
 .chip:hover { border-color: var(--faint); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gap-label { margin: 12px 0 8px; }
+.chips.gaps { grid-template-columns: repeat(3, 1fr); }
+.gaps .chip { font: 500 13px Geist, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 0; }
+.gaps .chip i { font: 400 10px "Geist Mono", monospace; font-style: normal; color: var(--muted); }
+.gaps .chip.on i { color: rgba(255, 255, 255, 0.8); }
 .credits { margin-top: auto; display: grid; gap: 8px; padding: 4px 4px 0; font-size: 12px; color: var(--muted); }
 .credits a { display: flex; align-items: center; gap: 8px; text-decoration: none; }
 .credits a:hover span { color: var(--ink); }
@@ -171,6 +176,10 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   .price #price { font-size: 15px; }
   nav { margin-left: 0; }
   .btn { padding: 7px 11px; font-size: 13px; }
+  .who-kind { display: none; }
+  #who { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .price .coin { display: none; }
+  nav { min-width: 0; }
   .wrap { flex-direction: column; padding: 8px 8px 10px; gap: 8px; }
   main { flex: 1; min-height: 0; border-radius: 14px; }
   #hint { left: 10px; bottom: 10px; font-size: 12px; }
@@ -191,6 +200,9 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   .stake { padding: 0; border: 0; background: none; }
   .stake small { display: none; }
   .chip { padding: 10px 0; font-size: 14px; }
+  .gap-label { display: none; }
+  .chips.gaps { margin-top: 6px; }
+  .gaps .chip { flex-direction: row; justify-content: center; gap: 6px; padding: 8px 0; font-size: 13px; }
   .credits, .feed { display: none; }
   .welcome { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 14px; }
   .welcome h2 { font-size: 17px; }

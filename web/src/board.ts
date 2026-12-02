@@ -1,11 +1,18 @@
 // The board: time runs left to right, SOL's price up and down. The live price
 // line moves in from the left; the next rounds wait on the right. Press inside
-// a round that's still open to drop a gate at that second, drag up or down to
-// size its gap, let go to place it. Tap one of your gates to pull it out.
+// a round that's still open to drop a gate there, sized by the gap you picked
+// (Wide, Medium or Tight). Slide before letting go to move it. Tap one of your
+// gates to pull it out.
 import type { Config, Gate, RoundView, State } from "./net.js";
 import { chanceBps, sigmaOver } from "../../keeper/src/pricing.js";
 
 export type Draft = { roundId: number; tick: number; lo: number; hi: number; chance: number; ok: boolean; why: string };
+/** Gap sizes: the chance a gate has when centred on the price. Off-centre gates have less. */
+export const GAPS = { wide: 4000, medium: 2000, tight: 800 } as const;
+export type GapSize = keyof typeof GAPS;
+// half-width of a centred gate in sigmas for each chance: Φ⁻¹((1 + p) / 2)
+const Z: Record<GapSize, number> = { wide: 0.5244, medium: 0.2533, tight: 0.1004 };
+
 export type Pending = { roundId: number; tick: number; lo: number; hi: number; at: number };
 
 type Theme = Record<"card" | "ink" | "muted" | "faint" | "line" | "hair" | "accent" | "accentSoft" | "mint" | "win" | "lose" | "crowd", string>;
@@ -45,7 +52,8 @@ export class Board {
   private camP = 0; // price at the board's middle, eased
   private ppu = 0; // pixels per price unit, eased
   private tilt = 0; // the bee's heading, eased
-  private drag: { x: number; y: number; roundId: number; tick: number; centre: number; half: number; moved: boolean } | null = null;
+  private drag: { x: number; y: number; px: number; py: number; moved: boolean } | null = null;
+  gap: GapSize = "medium";
   state: State | null = null;
   offset = 0; // rollup time minus local time
   pending: Pending[] = [];
@@ -174,7 +182,7 @@ export class Board {
     const t = this.tAt(x);
     const round = this.roundAt(t);
     if (!round) {
-      this.onHint(t < this.now() ? "That moment has passed. Drop gates on the right, ahead of the price" : "Rounds open a little ahead. Pick one with a dashed outline");
+      this.onHint(t < this.now() ? "That moment has passed. Tap on the right, ahead of the price" : "Rounds open a little ahead. Tap one with a dashed outline");
       return;
     }
     if (this.now() >= round.start - this.cfg.lockSecs) {
@@ -186,10 +194,7 @@ export class Board {
       return;
     }
     this.cv.setPointerCapture(e.pointerId);
-    const tick = Math.max(1, Math.min(this.cfg.roundSecs, Math.round(t - round.start)));
-    const secs = round.start + tick - this.now();
-    const half = sigmaOver(this.state!.price, secs, this.vol()) * 0.6;
-    this.drag = { x, y, roundId: round.roundId, tick, centre: this.pAt(y), half, moved: false };
+    this.drag = { x, y, px: x, py: y, moved: false };
     this.updateDraft();
   }
 
@@ -200,7 +205,8 @@ export class Board {
     }
     const { x, y } = this.local(e);
     if (Math.hypot(x - this.drag.x, y - this.drag.y) > 6) this.drag.moved = true;
-    if (this.drag.moved) this.drag.half = Math.max(3 / this.ppu, Math.abs(y - this.drag.y) / this.ppu);
+    this.drag.px = x;
+    this.drag.py = y;
     this.updateDraft();
   }
 
@@ -217,6 +223,8 @@ export class Board {
         return;
       }
     }
+    d.px = x;
+    d.py = y;
     this.updateDraft(d);
     const draft = this.draft;
     this.draft = null;
@@ -224,20 +232,30 @@ export class Board {
     else if (draft) this.onHint(draft.why);
   }
 
-  private updateDraft(d = this.drag) {
+  /** The gate a press at (x, y) would place: that round's second, centred on that price, sized by the picked gap. */
+  private gateAt(x: number, y: number, now = this.now()): Draft | null {
     const s = this.state;
-    if (!d || !s) return;
-    const round = s.rounds.find((r) => r.roundId === d.roundId);
-    if (!round) return;
-    const lo = Math.round(d.centre - d.half);
-    const hi = Math.round(d.centre + d.half);
-    const secs = round.start + d.tick - this.now();
+    if (!s) return null;
+    const t = this.tAt(x);
+    const round = this.roundAt(t);
+    if (!round || now >= round.start - this.cfg.lockSecs) return null;
+    const tick = Math.max(1, Math.min(this.cfg.roundSecs, Math.round(t - round.start)));
+    const secs = round.start + tick - now;
+    const half = Math.max(1, sigmaOver(s.price, secs, this.vol()) * Z[this.gap]);
+    const centre = this.pAt(y);
+    const lo = Math.round(centre - half);
+    const hi = Math.round(centre + half);
     const chance = chanceBps(s.price, lo, hi, secs, this.vol());
     const reach = (s.price * this.cfg.rules.reachBps) / 10_000;
     let why = "";
-    if (chance > this.cfg.rules.tooSafeBps) why = "Too safe: make the gap narrower";
+    if (chance > this.cfg.rules.tooSafeBps) why = "Too safe: pick a tighter gap";
     else if (Math.abs(lo - s.price) > reach || Math.abs(hi - s.price) > reach) why = "Too far from the price";
-    this.draft = { roundId: d.roundId, tick: d.tick, lo, hi, chance, ok: !why, why };
+    return { roundId: round.roundId, tick, lo, hi, chance, ok: !why, why };
+  }
+
+  private updateDraft(d = this.drag) {
+    if (!d) return;
+    this.draft = this.gateAt(d.px, d.py) ?? { roundId: -1, tick: 0, lo: 0, hi: 0, chance: 0, ok: false, why: "Let go inside an open round" };
   }
 
   // ---- drawing -----------------------------------------------------------------
@@ -353,22 +371,15 @@ export class Board {
   /** On a mouse, a faint gate follows the pointer over open rounds with its chance, before any click. */
   private drawHover(now: number) {
     const h = this.hover;
-    const s = this.state;
-    if (!h || !s || this.drag || this.draft) return;
-    const t = this.tAt(h.x);
-    const round = this.roundAt(t);
-    if (!round || now >= round.start - this.cfg.lockSecs) return;
-    const tick = Math.max(1, Math.min(this.cfg.roundSecs, Math.round(t - round.start)));
-    const secs = round.start + tick - now;
-    const half = sigmaOver(s.price, secs, this.vol()) * 0.6;
-    const centre = this.pAt(h.y);
-    const lo = Math.round(centre - half);
-    const hi = Math.round(centre + half);
-    const x = this.xAt(round.start + tick);
-    this.gateShape(x, lo, hi, "draft", 0.55);
-    const chance = chanceBps(s.price, lo, hi, secs, this.vol()) / 100;
-    const text = this.canPlay ? `${chance < 10 ? chance.toFixed(1) : Math.round(chance)}% · press and drag` : "Join to place a gate here";
-    this.tag(x, this.yAt(hi) - 32, text, "ink", "center");
+    if (!h || this.drag || this.draft) return;
+    const g = this.gateAt(h.x, h.y, now);
+    if (!g) return;
+    const r = this.state!.rounds.find((x) => x.roundId === g.roundId)!;
+    const x = this.xAt(r.start + g.tick);
+    this.gateShape(x, g.lo, g.hi, g.ok ? "draft" : "bad", 0.55);
+    const pct = g.chance / 100;
+    const text = !this.canPlay ? "Join to place a gate here" : g.ok ? `${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% · click to place` : g.why;
+    this.tag(x, this.yAt(g.hi) - 32, text, g.ok || !this.canPlay ? "ink" : "bad", "center");
   }
 
   private drawRows() {

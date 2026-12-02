@@ -45,7 +45,7 @@
     <canvas id="board" aria-label="Game board: time left to right, SOL price up and down"></canvas>
     <div class="welcome" id="welcome" hidden>
       <h2>Call where SOL goes next</h2>
-      <p>Drag a gate onto the board ahead of the live price. If the price passes through it, you win a share of the round's pot.</p>
+      <p>Tap the board ahead of the live price to drop a gate. If the price passes through it, you win a share of the round's pot.</p>
       <div class="cta">
         <button class="btn accent" id="playGuest" type="button">Play free as guest</button>
         <button class="btn ghost" id="playWallet" type="button">Use a wallet</button>
@@ -77,6 +77,12 @@
           <button class="chip on" data-stake="1000000" type="button">$1<span class="key">2</span></button>
           <button class="chip" data-stake="2000000" type="button">$2<span class="key">3</span></button>
           <button class="chip" data-stake="5000000" type="button">$5<span class="key">4</span></button>
+        </div>
+        <small class="gap-label">Gap size</small>
+        <div class="chips gaps" role="radiogroup" aria-label="Gap size">
+          <button class="chip" data-gap="wide" type="button">Wide<i>40%</i><span class="key">Q</span></button>
+          <button class="chip on" data-gap="medium" type="button">Medium<i>20%</i><span class="key">W</span></button>
+          <button class="chip" data-gap="tight" type="button">Tight<i>8% · Queen</i><span class="key">E</span></button>
         </div>
       </div>
     </div>
