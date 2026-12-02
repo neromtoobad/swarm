@@ -40,10 +40,10 @@ base layer ──delegate──▶ MagicBlock ER (devnet-eu)
 
 ## New in this build (compared with the pre-hackathon prototype)
 
-The game rules were prototyped in October–November 2026. That code was never published (a playable copy ran on devnet). This repo is a fresh implementation written during the hackathon, designed for real money from the start:
+The game was prototyped in October–November 2026. That code was never published (a playable copy ran on devnet). It already had the gates, the pricing and split maths, the round ring on a MagicBlock rollup, rollup token custody, cranker-recorded prices with void-and-refund, a co-signed devnet join and house bots. This repo was rewritten during the hackathon with that prototype as the reference. New here:
 
 1. **Admin and safety:** a separate admin key; `update_settings` (pause, keeper key, stake limits, rake capped at 10%); `withdraw_fees`, which can only move the fee counter; and a per-update cap on how far the keeper can move volatility.
-2. **Real wallets:** wallet-standard connect (Phantom, Solflare, Backpack) and an optional session key, instead of a browser burner wallet only.
-3. **Real token custody:** stakes live in a program-owned vault on the rollup; players move tokens between their wallet and the rollup with MagicBlock's shuttle transfers. Devnet uses a test token from a faucet; mainnet (USDC) is not deployed yet.
+2. **Real wallets:** wallet-standard connect (Phantom, Solflare, Backpack) and an optional session key in the app; the prototype's app only had a browser burner wallet.
+3. **Moving money:** players move tokens between their wallet and the rollup with MagicBlock's shuttle transfers, one transaction each way, from an account sheet in the app.
 4. **Proof for judges:** a `/stats` page and API read from chain (rounds, gates, staked, paid, fees, biggest win, players) and `tools/check-live.ts`.
-5. **Keeper hardening:** restart-safe (rounds it can't record are voided and refunded, never kept), a health endpoint, and house bots that only run on devnet and are marked on the stats page.
+5. **Keeper and settlement:** `void_missed` lets anyone void a round the keeper failed to record; a health endpoint; house bots refuse to run outside devnet and are marked on the stats page.

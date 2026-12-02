@@ -34,7 +34,7 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | Pulling a gate out before lock returns 90% | `programs/swarm/src/lib.rs:573-613`, `crates/swarm-math/src/lib.rs:80` | `rounds.rs:747-749` |
 | Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:499`, `:526-544`; `web/src/main.ts:201-224`; `web/src/net.ts:164-191` | `rounds.rs:740`, `:802` |
 | Moving tokens between your wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers) | `web/src/net.ts:199-204`, `web/src/main.ts:226-275` | Account sheet in the live app |
-| The admin can't touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10% | `programs/swarm/src/lib.rs:284-298`, `:48`, `:634-640` | `rounds.rs:723` (`NotAdmin`) |
+| No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10% (the program upgrade key is separate; see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:634-640` | `rounds.rs:723` (`NotAdmin`) |
 | Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:148-160`, `programs/swarm/src/lib.rs:304-312` | `npm run test:math` |
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
 | Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:30-31` | Play as guest in the live app |
@@ -56,7 +56,7 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 ## Not built yet
 
 - **Mainnet.** The program, keeper and app are network-aware (`SWARM_NETWORK=mainnet` refuses bots and the faucet, and `npm run arena` needs `SWARM_CONFIRM_MAINNET=yes`), but no mainnet arena exists. It needs SOL for rent and a USDC jackpot seed.
-- **Multisig admin.** The admin is one key on devnet.
+- **Multisig admin and upgrade key.** Both are single keys on devnet.
 - **Browser-extension wallets, tested end to end.** Wallet-standard connect (Phantom, Solflare, Backpack) and the fast-play session flow are written; the session flow is tested in the program tests and by script, and the app is tested end to end with the guest wallet, not yet with an installed extension.
 - **Demo video** and a custom domain.
 - The keeper's recent-rounds list on `/stats` is kept in memory and restarts empty after a deploy; the totals come from the chain.
@@ -99,6 +99,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 
 ## Trust model
 
+- **Upgrade key** (`DhRZCvbx…`, one key on devnet): the program is upgradeable, so whoever holds this key could replace the code, including the rules for the vault. It is the biggest trust assumption today. Before mainnet it moves to a multisig or the program is made immutable.
 - **The vault is program-owned.** Tokens leave it only through `pull_out` (90% back to the player), `claim` (the player's own credit, to the player's own token account) and `withdraw_fees` (the fee counter only, to the admin).
 - **Keeper key** (`Ddw9JRSB…`): may call `record` and `post_vol` only. It can't choose the price (the program reads the oracle and rejects stale prices) and can only choose the moment within a 2 s window; missing it voids and refunds the round. Volatility posts are held to 6–250% and to 25% per update while the last value is fresh (under 120 s). Volatility sets the odds of new gates only.
 - **Admin key** (`BYVwi3sz…`, one key on devnet): `update_settings` can pause new gates (rounds in play still settle and claims still work), replace the keeper, change stake limits and set the rake up to 10%. A rake change applies to rounds split after it, including rounds already in play. On devnet the admin key is also the test token's mint authority and co-signs faucet joins.
@@ -120,7 +121,8 @@ Each arena runs one keeper. To run your own: build and deploy the program (`npm 
 ## Built at the event
 
 - First commit: 2026-12-02 03:07 UTC, after the event start (2026-12-01 13:30 UTC). Every file in this repo was written during the hackathon.
-- **Before the event:** the game design (gates, the chance formula, pari-mutuel split, queens, streaks, honey rush) was prototyped in October–November 2026 in code that was never published. This repo is a fresh implementation; nothing was copied from that prototype. [DESIGN.md](DESIGN.md#new-in-this-build-compared-with-the-pre-hackathon-prototype) lists what is new.
+- **Before the event:** the game was prototyped in October–November 2026 (`../swarm-program`, never published; a playable copy ran on devnet). It already had the same core: gates, the chance formula, the pari-mutuel split, queens, streaks, honey rush, a round ring on a MagicBlock rollup, rollup token custody, cranker-recorded prices with void-and-refund, a co-signed devnet join and house bots.
+- **This repo** was written during the event, with the prototype open as the reference, so parts are close to it. Carried over nearly as-is: the house-bot gate heuristic (`keeper/src/bots.ts:99-109`), several `swarm-math` constants and comments, and `Cargo.lock` (which itself came from MagicBlock's `binary-prediction` template). [DESIGN.md](DESIGN.md#new-in-this-build-compared-with-the-pre-hackathon-prototype) lists what is new.
 - **Open source used:** MagicBlock's `binary-prediction` example (MIT) is the basis of the custody helpers (`programs/swarm/src/custody.rs`, credited in the file); MagicBlock's Rust `test-utils` and the oracle and session-keys program builds are vendored for tests (`tests-magicsvm/vendor/README.md`). Libraries: Anchor, the MagicBlock ephemeral-rollups SDK and session keys, `@solana/web3.js`, `@solana/spl-token`, Wallet Standard.
 
 ## AI usage
