@@ -110,7 +110,7 @@ export async function send(connection: Connection, tx: Transaction, payer: Keypa
   const sig = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true });
   const settled = (s: SignatureStatus | null) => !!s && (s.err !== null || (s.confirmationStatus ?? "processed") !== "processed");
   let status: SignatureStatus | null = null;
-  for (let i = 0; i < 400 && !settled(status); i++) {
+  for (let i = 0; i < 900 && !settled(status); i++) {
     status = (await connection.getSignatureStatuses([sig])).value[0];
     if (!settled(status)) await sleep(100);
   }

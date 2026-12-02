@@ -68,6 +68,26 @@ async function main() {
   const vault = ata(mint, arena);
   const seedJackpot = NETWORK === "devnet" ? 50n * unit : BigInt(process.env.SWARM_SEED_JACKPOT ?? "0");
 
+  // saved now, so a rerun after a failed step reuses this token and arena
+  const save = () => {
+    const out: ArenaFile = {
+      network: NETWORK,
+      programId: PROGRAM_ID.toBase58(),
+      base: baseUrl,
+      er: erUrl,
+      validator: validator.toBase58(),
+      mint: mint.toBase58(),
+      decimals,
+      feed: feed.toBase58(),
+      arena: arena.toBase58(),
+      ledger: ledger.toBase58(),
+      vault: vault.toBase58(),
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    fs.writeFileSync(arenaFilePath(), JSON.stringify(out, null, 2) + "\n");
+  };
+  save();
+
   if (!(await base.getAccountInfo(arena))) {
     const adminTokens = ata(mint, admin.publicKey);
     if (NETWORK === "devnet") {
@@ -181,21 +201,7 @@ async function main() {
     console.log("admin custody on the rollup", await send(base, tx, admin));
   }
 
-  const out: ArenaFile = {
-    network: NETWORK,
-    programId: PROGRAM_ID.toBase58(),
-    base: baseUrl,
-    er: erUrl,
-    validator: validator.toBase58(),
-    mint: mint.toBase58(),
-    decimals,
-    feed: feed.toBase58(),
-    arena: arena.toBase58(),
-    ledger: ledger.toBase58(),
-    vault: vault.toBase58(),
-    createdAt: existing?.createdAt ?? new Date().toISOString(),
-  };
-  fs.writeFileSync(arenaFilePath(), JSON.stringify(out, null, 2) + "\n");
+  save();
   console.log(`wrote ${arenaFilePath()}`);
 }
 
