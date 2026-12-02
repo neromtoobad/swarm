@@ -1,0 +1,6 @@
+node_modules
+target
+tests-magicsvm/target
+web/js
+.env
+*.log
