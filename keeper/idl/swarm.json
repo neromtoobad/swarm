@@ -2425,12 +2425,12 @@
     {
       "code": 6016,
       "name": "GateTooSafe",
-      "msg": "That gate is too likely to be threaded"
+      "msg": "That gate is too long: the most it can be is a 50% chance"
     },
     {
       "code": 6017,
       "name": "HandFull",
-      "msg": "You already hold the most gates allowed in this round"
+      "msg": "You can drop two gates per round"
     },
     {
       "code": 6018,

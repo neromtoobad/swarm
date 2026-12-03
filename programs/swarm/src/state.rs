@@ -5,8 +5,11 @@ use anchor_lang::prelude::*;
 pub const RING: usize = 5;
 /// Recorded prices per round, one per whole second; `round_secs` must be below this.
 pub const MAX_TICKS: usize = 32;
-/// Gates one player can hold in one round.
+/// Room for gates in a hand. The account layout keeps three slots; only
+/// `MAX_GATES_PER_ROUND` of them can be filled.
 pub const GATES_PER_PLAYER: usize = 3;
+/// A player can drop at most this many gates in one round.
+pub const MAX_GATES_PER_ROUND: usize = 2;
 
 pub fn ring_slot(round_id: u64) -> u8 {
     (round_id % RING as u64) as u8

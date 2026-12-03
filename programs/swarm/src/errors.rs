@@ -34,9 +34,9 @@ pub enum SwarmError {
     BadGate,
     #[msg("A gate must sit within 5% of the current price")]
     GateTooFar,
-    #[msg("That gate is too likely to be threaded")]
+    #[msg("That gate is too long: the most it can be is a 50% chance")]
     GateTooSafe,
-    #[msg("You already hold the most gates allowed in this round")]
+    #[msg("You can drop two gates per round")]
     HandFull,
     #[msg("Your hand for this slot belongs to an unsettled round")]
     HandBusy,

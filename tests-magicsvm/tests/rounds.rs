@@ -709,13 +709,16 @@ fn a_round_from_gates_to_claims() {
     // guards
     let too_safe = w.place(&pa, &pa, None, round_id, 10, P - 3 * s10, P + 3 * s10, 1_000_000);
     w.er_fails(&[&a], vec![too_safe], "GateTooSafe");
+    // just past a coin flip (about 55%) is already too long
+    let past_medium = w.place(&pa, &pa, None, round_id, 10, P - 3 * s10 / 4, P + 3 * s10 / 4, 1_000_000);
+    w.er_fails(&[&a], vec![past_medium], "GateTooSafe");
     let too_far = w.place(&pa, &pa, None, round_id, 10, P + P / 10, P + P / 10 + 1_000, 1_000_000);
     w.er_fails(&[&a], vec![too_far], "GateTooFar");
-    let tiny = w.place(&pa, &pa, None, round_id, 10, P - s10, P + s10, 50_000);
+    let tiny = w.place(&pa, &pa, None, round_id, 10, P - s10 / 2, P + s10 / 2, 50_000);
     w.er_fails(&[&a], vec![tiny], "StakeOutOfRange");
-    let no_tick = w.place(&pa, &pa, None, round_id, 0, P - s10, P + s10, 1_000_000);
+    let no_tick = w.place(&pa, &pa, None, round_id, 0, P - s10 / 2, P + s10 / 2, 1_000_000);
     w.er_fails(&[&a], vec![no_tick], "BadGate");
-    let wrong_session = w.place(&session_signer.pubkey(), &pa, Some(session), round_id, 10, P - s10, P + s10, 1_000_000);
+    let wrong_session = w.place(&session_signer.pubkey(), &pa, Some(session), round_id, 10, P - s10 / 2, P + s10 / 2, 1_000_000);
     w.er_fails(&[&session_signer], vec![wrong_session], "InvalidToken");
     let not_keeper = w.post_vol(&pa, VOL);
     w.er_fails(&[&a], vec![not_keeper], "NotKeeper");
@@ -726,15 +729,18 @@ fn a_round_from_gates_to_claims() {
     let admin = w.admin.insecure_clone();
     let pause = w.update_settings(&admin.pubkey(), w.settings(true));
     w.er(&[&admin], vec![pause], "pause");
-    let paused = w.place(&pa, &pa, None, round_id, 10, P - s10, P + s10, 1_000_000);
+    let paused = w.place(&pa, &pa, None, round_id, 10, P - s10 / 2, P + s10 / 2, 1_000_000);
     w.er_fails(&[&a], vec![paused], "Paused");
     let resume = w.update_settings(&admin.pubkey(), w.settings(false));
     w.er(&[&admin], vec![resume], "resume");
 
     // A: a wide gate the price threads and a high one it misses
-    let a1 = w.place(&pa, &pa, None, round_id, 10, P - s10, P + s10, 2_000_000);
+    let a1 = w.place(&pa, &pa, None, round_id, 10, P - s10 / 2, P + s10 / 2, 2_000_000);
     let a2 = w.place(&pa, &pa, None, round_id, 12, P + s12, P + 3 * s12, 1_000_000);
     w.er(&[&a], vec![a1, a2], "A places");
+    // two gates per round: a third is refused
+    let a3 = w.place(&pa, &pa, None, round_id, 14, P - s15 / 4, P + s15 / 4, 1_000_000);
+    w.er_fails(&[&a], vec![a3], "HandFull");
     // B: a queen gate (under 10%) through the session key
     let b1 = w.place(&session_signer.pubkey(), &pb, Some(session), round_id, 15, P - s15 / 20, P + s15 / 20, 1_000_000);
     w.er(&[&session_signer], vec![b1], "B places by session");
@@ -742,7 +748,7 @@ fn a_round_from_gates_to_claims() {
     let c1 = w.place(&pc, &pc, None, round_id, 5, P - 4 * s5, P - 2 * s5, 3_000_000);
     w.er(&[&c], vec![c1], "C places");
     // D: places, then pulls out for 90% back
-    let d1 = w.place(&pd, &pd, None, round_id, 8, P - s10, P + s10, 1_000_000);
+    let d1 = w.place(&pd, &pd, None, round_id, 8, P - s10 / 2, P + s10 / 2, 1_000_000);
     w.er(&[&d], vec![d1], "D places");
     let d_out = w.pull(&pd, round_id, 0);
     w.er(&[&d], vec![d_out], "D pulls out");
@@ -753,12 +759,12 @@ fn a_round_from_gates_to_claims() {
     let hand_a = w.player_state(&pa).hands[swarm::ring_slot(round_id) as usize];
     let hand_b = w.player_state(&pb).hands[swarm::ring_slot(round_id) as usize];
     assert!(math::is_queen(hand_b.gates[0].chance_bps), "B's gate should be a queen: {}", hand_b.gates[0].chance_bps);
-    assert!((6_000..=7_500).contains(&hand_a.gates[0].chance_bps), "{}", hand_a.gates[0].chance_bps);
+    assert!((3_000..=4_500).contains(&hand_a.gates[0].chance_bps), "{}", hand_a.gates[0].chance_bps);
 
     // after lock nothing changes
     w.set_clock(start - LOCK_SECS as i64 + 1);
     w.set_price(P);
-    let late = w.place(&pa, &pa, None, round_id, 10, P - s10, P + s10, 1_000_000);
+    let late = w.place(&pa, &pa, None, round_id, 10, P - s10 / 2, P + s10 / 2, 1_000_000);
     w.er_fails(&[&a], vec![late], "Locked");
 
     // the keeper records all 20 seconds; the price sits at P throughout
@@ -851,7 +857,7 @@ fn a_missed_second_voids_and_refunds() {
     let open = w.open(&pc, round_id);
     w.er(&[&c], vec![open], "open round");
     let s = sigma(start + 10 - w.now());
-    let gate = w.place(&pa, &pa, None, round_id, 10, P - s, P + s, 2_000_000);
+    let gate = w.place(&pa, &pa, None, round_id, 10, P - s / 2, P + s / 2, 2_000_000);
     w.er(&[&a], vec![gate], "A places");
     assert_eq!(w.tokens(&pa), DEPOSIT - 2_000_000);
 

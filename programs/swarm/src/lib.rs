@@ -518,7 +518,7 @@ pub mod swarm {
         let hand = ctx.accounts.player.hands[slot];
         let first = hand.stage == Stage::Empty;
         require!(first || (hand.stage == Stage::Placed && hand.round_id == round_id), SwarmError::HandBusy);
-        require!((hand.count as usize) < GATES_PER_PLAYER, SwarmError::HandFull);
+        require!((hand.count as usize) < MAX_GATES_PER_ROUND, SwarmError::HandFull);
 
         // take the stake: directly if the wallet signed, through the arena's
         // approval if a session key signed

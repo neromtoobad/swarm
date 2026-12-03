@@ -14,8 +14,9 @@ const SECS_PER_YEAR: f64 = 31_536_000.0;
 /// Chances are clamped to `[CHANCE_FLOOR_BPS, CHANCE_CEIL_BPS]`.
 pub const CHANCE_FLOOR_BPS: u16 = 200;
 pub const CHANCE_CEIL_BPS: u16 = 9_900;
-/// A gate likelier than this is refused: it would be free money.
-pub const TOO_SAFE_BPS: u16 = 8_500;
+/// A gate likelier than this is refused: gates top out at a medium (coin-flip)
+/// length, so nobody can buy a near-sure thing.
+pub const TOO_SAFE_BPS: u16 = 5_000;
 
 /// A threaded gate placed at this chance or lower is a queen gate.
 pub const QUEEN_MAX_BPS: u16 = 1_000;
@@ -31,7 +32,7 @@ pub const DRIP_BPS: u64 = 500;
 pub const DRIP_POT_CAP_BPS: u64 = 1_000;
 /// Every `RUSH_EVERY`th round is a honey rush: a bigger drip, capped at
 /// `RUSH_DRIP_POT_CAP_BPS` of the pot. Both caps keep even the safest gate
-/// (85%) playing alone below break-even: 0.85 × (0.95 + 0.20) < 1.
+/// (50%) playing alone below break-even: 0.50 × (0.95 + 0.20) < 1.
 pub const RUSH_DRIP_BPS: u64 = 1_500;
 pub const RUSH_DRIP_POT_CAP_BPS: u64 = 2_000;
 pub const RUSH_EVERY: u64 = 5;
