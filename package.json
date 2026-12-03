@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:program": "anchor build -- --arch v0 ; anchor idl build -o target/idl/swarm.json -t target/types/swarm.ts && cp target/idl/swarm.json keeper/idl/swarm.json",
+    "build:program": "cargo build-sbf --manifest-path programs/swarm/Cargo.toml --arch v3 --sbf-out-dir target/deploy && anchor idl build -o target/idl/swarm.json -t target/types/swarm.ts && cp target/idl/swarm.json keeper/idl/swarm.json",
     "test:math": "cargo test -p swarm-math",
     "test:program": "cargo test --manifest-path tests-magicsvm/Cargo.toml",
     "arena": "tsx scripts/arena.ts",
