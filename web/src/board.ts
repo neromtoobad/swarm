@@ -204,7 +204,7 @@ export class Board {
     // the program takes at most this many gates per player per round; tapping
     // one of your own gates (to pull it out) still works
     if (this.gatesIn(round.roundId) >= this.cfg.rules.gatesPerPlayer && !this.myGateAt(x, y)) {
-      this.onHint(`You can drop ${this.cfg.rules.gatesPerPlayer} gates per round. Tap one of yours to pull it out`);
+      this.onHint(`${this.cfg.rules.gatesPerPlayer} gates per round: this one is full`);
       return;
     }
     this.cv.setPointerCapture(e.pointerId);
