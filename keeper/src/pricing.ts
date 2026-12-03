@@ -5,7 +5,9 @@ export const BPS = 10_000;
 export const SECS_PER_YEAR = 31_536_000;
 export const CHANCE_FLOOR_BPS = 200;
 export const CHANCE_CEIL_BPS = 9_900;
-export const TOO_SAFE_BPS = 8_500;
+export const TOO_SAFE_BPS = 5_000;
+/** Gates one player can drop in one round (the program's MAX_GATES_PER_ROUND). */
+export const MAX_GATES_PER_ROUND = 2;
 export const QUEEN_MAX_BPS = 1_000;
 export const STREAK_BONUS_BPS = 1_000;
 export const STREAK_CAP = 5;

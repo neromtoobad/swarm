@@ -5,7 +5,7 @@
 import type { Config, Gate, RoundView, State } from "./net.js";
 import { chanceBps, sigmaOver } from "../../keeper/src/pricing.js";
 
-export type Draft = { roundId: number; tick: number; lo: number; hi: number; chance: number; ok: boolean; why: string };
+export type Draft = { roundId: number; tick: number; lo: number; hi: number; chance: number; ok: boolean; why: string; longest: boolean };
 /** Moments the page answers with sound: all of them read from the rollup's recorded prices and clock. */
 export type BoardEvent =
   | { kind: "thread"; queen: boolean; combo: number }
@@ -201,11 +201,18 @@ export class Board {
       this.onHint("Join first to place gates");
       return;
     }
+    // the program takes at most this many gates per player per round; tapping
+    // one of your own gates (to pull it out) still works
+    if (this.gatesIn(round.roundId) >= this.cfg.rules.gatesPerPlayer && !this.myGateAt(x, y)) {
+      this.onHint(`You can drop ${this.cfg.rules.gatesPerPlayer} gates per round. Tap one of yours to pull it out`);
+      return;
+    }
     this.cv.setPointerCapture(e.pointerId);
     const tick = Math.max(1, Math.min(this.cfg.roundSecs, Math.round(t - round.start)));
     const secs = round.start + tick - this.now();
-    const half = sigmaOver(this.state!.price, secs, this.vol()) * 0.6;
-    this.drag = { x, y, roundId: round.roundId, tick, centre: this.pAt(y), half, moved: false };
+    const centre = this.pAt(y);
+    const half = Math.min(sigmaOver(this.state!.price, secs, this.vol()) * 0.6, this.maxHalf(centre, secs));
+    this.drag = { x, y, roundId: round.roundId, tick, centre, half, moved: false };
     this.updateDraft();
   }
 
@@ -242,20 +249,51 @@ export class Board {
     } else if (draft) this.onHint(draft.why);
   }
 
+  /** My gates in a round: placed on the rollup, plus ones still on their way. */
+  private gatesIn(roundId: number): number {
+    const hand = this.state?.me?.hands.find((h) => h.roundId === roundId && h.stage === "placed");
+    return (hand?.gates.filter((g) => g.stake).length ?? 0) + this.pending.filter((p) => p.roundId === roundId).length;
+  }
+
+  /**
+   * Half the longest gap allowed at this centre. The program refuses a gate
+   * likelier than `tooSafeBps`, checked when the move lands, a moment from
+   * now and with less time left, so this measures a second later and keeps
+   * 1% spare for the price moving meanwhile.
+   */
+  private maxHalf(centre: number, secs: number): number {
+    const s = this.state!;
+    const vol = this.vol();
+    const later = Math.max(1, Math.floor(secs) - 1);
+    const cap = this.cfg.rules.tooSafeBps - 100;
+    let lo = 0;
+    let hi = sigmaOver(s.price, later, vol) * 4;
+    for (let i = 0; i < 24; i++) {
+      const m = (lo + hi) / 2;
+      if (chanceBps(s.price, Math.round(centre - m), Math.round(centre + m), later, vol) <= cap) lo = m;
+      else hi = m;
+    }
+    return lo;
+  }
+
   private updateDraft(d = this.drag) {
     const s = this.state;
     if (!d || !s) return;
     const round = s.rounds.find((r) => r.roundId === d.roundId);
     if (!round) return;
-    const lo = Math.round(d.centre - d.half);
-    const hi = Math.round(d.centre + d.half);
     const secs = round.start + d.tick - this.now();
+    // the gate stops growing at the longest length the program allows
+    const max = this.maxHalf(d.centre, secs);
+    const longest = d.half >= max;
+    const half = Math.min(d.half, max);
+    const lo = Math.round(d.centre - half);
+    const hi = Math.round(d.centre + half);
     const chance = chanceBps(s.price, lo, hi, secs, this.vol());
     const reach = (s.price * this.cfg.rules.reachBps) / 10_000;
     let why = "";
-    if (chance > this.cfg.rules.tooSafeBps) why = "Too safe: make the gap narrower";
+    if (chance > this.cfg.rules.tooSafeBps) why = "Too long: make the gap narrower";
     else if (Math.abs(lo - s.price) > reach || Math.abs(hi - s.price) > reach) why = "Too far from the price";
-    this.draft = { roundId: d.roundId, tick: d.tick, lo, hi, chance, ok: !why, why };
+    this.draft = { roundId: d.roundId, tick: d.tick, lo, hi, chance, ok: !why, why, longest };
   }
 
   // ---- drawing -----------------------------------------------------------------
@@ -942,7 +980,9 @@ export class Board {
     this.gateShape(x, d.lo, d.hi, d.ok ? "draft" : "bad");
     const pct = d.chance / 100;
     const queen = d.ok && d.chance <= this.cfg.rules.queenMaxBps;
-    const text = d.ok ? `${queen ? "Queen gate · " : ""}${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% chance · second ${d.tick}` : d.why;
+    const text = d.ok
+      ? `${queen ? "Queen gate · " : ""}${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% chance · ${d.longest ? "longest allowed" : `second ${d.tick}`}`
+      : d.why;
     this.tag(x, this.yAt(d.hi) - 34, text, d.ok ? "accent" : "bad", "center");
     void now;
   }
