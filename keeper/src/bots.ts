@@ -33,6 +33,8 @@ function gauss(): number {
 export class Bots {
   readonly list: Bot[] = [];
   private plans = new Map<string, number>();
+  // chance already used by each bot in each round: the program caps the sum
+  private spent = new Map<string, number>();
 
   constructor(
     private base: Connection,
@@ -111,15 +113,19 @@ export class Bots {
       const hi = Math.round(centre + half);
       const reach = (p0 * GATE_REACH_BPS) / 10_000;
       if (Math.abs(lo - p0) > reach || Math.abs(hi - p0) > reach) continue;
-      if (chanceBps(p0, lo, hi, secs, ledger.volBps) > TOO_SAFE_BPS - 300) continue;
+      const chance = chanceBps(p0, lo, hi, secs, ledger.volBps);
+      const spent = this.spent.get(key) ?? 0;
+      if (spent + chance > TOO_SAFE_BPS - 300) continue;
       const stake = [0.5, 0.5, 1, 1, 2, 5][Math.floor(Math.random() * 6)] * 1_000_000;
       const ix = await this.erProgram.methods
         .placeGate(new BN(id), tick, new BN(lo), new BN(hi), new BN(stake))
         .accountsPartial(this.playAccounts(b.kp.publicKey, round.key))
         .instruction();
-      await send(this.er, new Transaction().add(ix), b.kp).catch((e) => this.log("bot gate", String(e).slice(0, 160)));
+      await send(this.er, new Transaction().add(ix), b.kp)
+        .then(() => this.spent.set(key, spent + chance))
+        .catch((e) => this.log("bot gate", String(e).slice(0, 160)));
     }
-    for (const k of this.plans.keys()) if (Number(k.split("|")[1]) < id - RING) this.plans.delete(k);
+    for (const m of [this.plans, this.spent]) for (const k of m.keys()) if (Number(k.split("|")[1]) < id - RING) m.delete(k);
   }
 
   /**

@@ -15,7 +15,7 @@ export type BoardEvent =
   | { kind: "lock" }
   | { kind: "rush" };
 
-export type Pending = { roundId: number; tick: number; lo: number; hi: number; at: number };
+export type Pending = { roundId: number; tick: number; lo: number; hi: number; chance: number; at: number };
 
 type Theme = Record<"card" | "ink" | "muted" | "faint" | "line" | "hair" | "accent" | "accentSoft" | "mint" | "win" | "lose" | "crowd", string>;
 
@@ -203,15 +203,22 @@ export class Board {
     }
     // the program takes at most this many gates per player per round; tapping
     // one of your own gates (to pull it out) still works
-    if (this.gatesIn(round.roundId) >= this.cfg.rules.gatesPerPlayer && !this.myGateAt(x, y)) {
-      this.onHint(`${this.cfg.rules.gatesPerPlayer} gates per round: this one is full`);
-      return;
+    if (!this.myGateAt(x, y)) {
+      if (this.myGates(round.roundId).count >= this.cfg.rules.gatesPerPlayer) {
+        this.onHint(`${this.cfg.rules.gatesPerPlayer} gates per round: this one is full`);
+        return;
+      }
+      // the smallest gate the board can draw prices around 2%; leave room for it
+      if (this.chanceLeft(round.roundId) < 400) {
+        this.onHint(`Your gates here already add up to ${Math.round(this.cfg.rules.tooSafeBps / 100)}%`);
+        return;
+      }
     }
     this.cv.setPointerCapture(e.pointerId);
     const tick = Math.max(1, Math.min(this.cfg.roundSecs, Math.round(t - round.start)));
     const secs = round.start + tick - this.now();
     const centre = this.pAt(y);
-    const half = Math.min(sigmaOver(this.state!.price, secs, this.vol()) * 0.6, this.maxHalf(centre, secs));
+    const half = Math.min(sigmaOver(this.state!.price, secs, this.vol()) * 0.6, this.maxHalf(round.roundId, centre, secs));
     this.drag = { x, y, roundId: round.roundId, tick, centre, half, moved: false };
     this.updateDraft();
   }
@@ -250,22 +257,32 @@ export class Board {
   }
 
   /** My gates in a round: placed on the rollup, plus ones still on their way. */
-  private gatesIn(roundId: number): number {
+  private myGates(roundId: number): { count: number; chance: number } {
     const hand = this.state?.me?.hands.find((h) => h.roundId === roundId && h.stage === "placed");
-    return (hand?.gates.filter((g) => g.stake).length ?? 0) + this.pending.filter((p) => p.roundId === roundId).length;
+    const placed = hand?.gates.filter((g) => g.stake) ?? [];
+    const pending = this.pending.filter((p) => p.roundId === roundId);
+    return {
+      count: placed.length + pending.length,
+      chance: placed.reduce((a, g) => a + g.chanceBps, 0) + pending.reduce((a, p) => a + p.chance, 0),
+    };
+  }
+
+  /** Chance left for one more gate in this round: the program caps the sum of a player's gates. */
+  private chanceLeft(roundId: number): number {
+    return this.cfg.rules.tooSafeBps - this.myGates(roundId).chance;
   }
 
   /**
    * Half the longest gap allowed at this centre. The program refuses a gate
-   * likelier than `tooSafeBps`, checked when the move lands, a moment from
-   * now and with less time left, so this measures a second later and keeps
-   * 1% spare for the price moving meanwhile.
+   * that takes my gates in the round past `tooSafeBps` together, checked when
+   * the move lands, a moment from now and with less time left, so this
+   * measures a second later and keeps 1% spare for the price moving meanwhile.
    */
-  private maxHalf(centre: number, secs: number): number {
+  private maxHalf(roundId: number, centre: number, secs: number): number {
     const s = this.state!;
     const vol = this.vol();
     const later = Math.max(1, Math.floor(secs) - 1);
-    const cap = this.cfg.rules.tooSafeBps - 100;
+    const cap = this.chanceLeft(roundId) - 100;
     let lo = 0;
     let hi = sigmaOver(s.price, later, vol) * 4;
     for (let i = 0; i < 24; i++) {
@@ -283,7 +300,7 @@ export class Board {
     if (!round) return;
     const secs = round.start + d.tick - this.now();
     // the gate stops growing at the longest length the program allows
-    const max = this.maxHalf(d.centre, secs);
+    const max = this.maxHalf(d.roundId, d.centre, secs);
     const longest = d.half >= max;
     const half = Math.min(d.half, max);
     const lo = Math.round(d.centre - half);
@@ -291,7 +308,7 @@ export class Board {
     const chance = chanceBps(s.price, lo, hi, secs, this.vol());
     const reach = (s.price * this.cfg.rules.reachBps) / 10_000;
     let why = "";
-    if (chance > this.cfg.rules.tooSafeBps) why = "Too long: make the gap narrower";
+    if (chance > this.chanceLeft(d.roundId)) why = "Too long: make the gap narrower";
     else if (Math.abs(lo - s.price) > reach || Math.abs(hi - s.price) > reach) why = "Too far from the price";
     this.draft = { roundId: d.roundId, tick: d.tick, lo, hi, chance, ok: !why, why, longest };
   }

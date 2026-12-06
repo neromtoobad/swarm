@@ -379,7 +379,7 @@ const sessionPda = () => (session ? chain.session(session.signer.publicKey, play
 
 async function place(d: Draft) {
   if (!player || !joined) return;
-  const pending = { roundId: d.roundId, tick: d.tick, lo: d.lo, hi: d.hi, at: board.now() };
+  const pending = { roundId: d.roundId, tick: d.tick, lo: d.lo, hi: d.hi, chance: d.chance, at: board.now() };
   board.pending.push(pending);
   try {
     const ix = await chain.placeIx(player.pubkey, signerKey(), sessionPda(), d.roundId, d.tick, d.lo, d.hi, stake);
