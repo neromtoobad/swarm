@@ -13,7 +13,7 @@ import { DELEGATION_PROGRAM_ID } from "../keeper/src/custody.js";
 
 const args = process.argv.slice(2);
 const SAVE = args.includes("--save");
-const KEEPER = args.find((a) => a.startsWith("http")) ?? "https://keeper-production-5d1aa693.up.railway.app";
+const KEEPER = args.find((a) => a.startsWith("http")) ?? "https://playswarm.xyz";
 const file = loadArenaFile("devnet");
 const { base, er, erProgram } = clients(file.base ?? DEFAULTS.devnet.base, file.er ?? DEFAULTS.devnet.er, Keypair.generate());
 const arena = new PublicKey(file.arena);

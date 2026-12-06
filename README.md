@@ -2,9 +2,9 @@
 
 You draw a **gate** ahead of the live SOL price: a price range at one second of the next 20-second round. If the price passes through your gate at that second, you split the round's pot with everyone else who threaded theirs. Tighter gates take bigger shares. Every price, gate and payout is on a MagicBlock ephemeral rollup on Solana.
 
-**Live (devnet):** https://keeper-production-5d1aa693.up.railway.app/?intro=0 · **Stats:** [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
+**Live (devnet):** https://playswarm.xyz/?intro=0 · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
 
-**Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 365+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
+**Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 365+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://playswarm.xyz/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
 
 ![The SWARM board: the live SOL price on the left, open rounds with players' gates on the right](docs/board.png)
 
@@ -12,14 +12,14 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 
 | Do this | You see |
 |---|---|
-| Open the [live board](https://keeper-production-5d1aa693.up.railway.app/?intro=0) | The SOL price from the rollup oracle, moving every ~half second, and other players' gates in the open rounds |
+| Open the [live board](https://playswarm.xyz/?intro=0) | The SOL price from the rollup oracle, moving every ~half second, and other players' gates in the open rounds |
 | Press **Connect → Play as guest** (no wallet or install) | A devnet wallet with $100 of test tokens, created and moved onto the rollup in one transaction |
 | Press inside an open round, drag up or down, let go | "Gate placed · NN% chance". The chance is computed by the program, not the browser |
 | Wait for that round to play out (≤ 45 s) | Your gate turns green if the price threaded it; Winnings goes up; tap it to collect |
 | After a win, press **Share this win** | Your card, drawn on the server from that round's `Paid` event: payout, the gate's chance, the recorded SOL price at that second. Its `/w/…` link previews as that card on X |
-| Open the [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fkeeper-production-5d1aa693.up.railway.app%2Fapi%2Factions%2Fjoin&cluster=devnet) with a devnet wallet | A Solana Action with a **Join SWARM** button: one signature opens your player account and puts 100 test USDC on the rollup, then **Play now** |
-| Open [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) | Rounds, gates, staked, paid, fees and top winners read from the chain, with explorer links |
-| `curl https://keeper-production-5d1aa693.up.railway.app/api/health` | `lastRecordAgeMs` under 2000: the keeper is recording a price every second |
+| Open the [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) with a devnet wallet | A Solana Action with a **Join SWARM** button: one signature opens your player account and puts 100 test USDC on the rollup, then **Play now** |
+| Open [/stats](https://playswarm.xyz/stats) | Rounds, gates, staked, paid, fees and top winners read from the chain, with explorer links |
+| `curl https://playswarm.xyz/api/health` | `lastRecordAgeMs` under 2000: the keeper is recording a price every second |
 | `npx tsx tools/check-live.ts` | 14 PASS lines (program, delegation, oracle, vault solvency, keeper, one fresh tx per step of a round). Saved runs are in [evidence/](evidence) |
 
 ## Claims
@@ -42,8 +42,8 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:30-31` | Play as guest in the live app |
 | Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/main.ts:40`, `web/src/sound.ts:94` | Play a round in the live app |
 | Share cards show only paid wins: each comes from a `Paid` event in a pay transaction the keeper sent and saw confirmed, and the card link carries its facts sealed with an HMAC, so nobody can make a card for a win that didn't happen | `keeper/src/wins.ts:52`, `:87`, `:113`; `keeper/src/crank.ts:128` | Change one character of a `/w/…` link: the page falls back to the plain SWARM card |
-| The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:210-235`, `:300-317` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fkeeper-production-5d1aa693.up.railway.app%2Fapi%2Factions%2Fjoin&cluster=devnet) |
-| House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:48`, `web/src/stats.ts:37`, `:48` | [/stats](https://keeper-production-5d1aa693.up.railway.app/stats) |
+| The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:210-235`, `:300-317` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) |
+| House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:48`, `web/src/stats.ts:37`, `:48` | [/stats](https://playswarm.xyz/stats) |
 
 ## What's real
 
@@ -52,7 +52,7 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | Anchor program | live on Solana devnet, rounds on MagicBlock's devnet-eu rollup | [program](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) · [arena](https://explorer.solana.com/address/CmUpgDpCgYYHJtx2HNu5ahQHLGpvF8FFdSrTcvvLjHN3?cluster=devnet) |
 | A round, step by step | real rollup transactions | [place gate](https://explorer.solana.com/tx/5t81Lg5PWcayi7KC5yDMgPqV9EfC9iBoaE8mp1V38my68ufUaQYViVkqsLU3L72RmMQgGrBAuTpA6ftyZEvTQMey?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app) · [record](https://explorer.solana.com/tx/xfhUYSojYcFiuxALKFqZe559p61kaF1vMeZjvLe3d1N9wqpFthzggGrZFeLXbnvEddn3Nub5iPmarn2qGwGEDq6?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app) · [score](https://explorer.solana.com/tx/whdD4TLx78USZYWkr3V8oWtPrk4ppDCUPG7w5SqPnryHGM934rTFiM5UgGELScjF7bHtdM7EqnbASTiT6AMXZS8?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app) · [pay](https://explorer.solana.com/tx/5PpXeXeRgFZCDtgL9gngZ3HzBWj4g4E7TnWwBgyhztDXJU3Mmnw2TpsjteHXtrN8kkWh86P1CBT2KXYPxrNyCM1c?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app) · [claim](https://explorer.solana.com/tx/5eYCitXUFsD2afq7aC3kJo86MTMGoT3k3hCsvn2KUafs2UwkiDNm1UUpWrLMfptzY35BzQ564wuxegnQZujWsCWF?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app) |
 | Price | MagicBlock's rollup SOL/USD oracle feed ([`ENYweb…`](https://explorer.solana.com/address/ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu?cluster=custom&customUrl=https%3A%2F%2Fdevnet-eu.magicblock.app)), read by the program | `programs/swarm/src/custody.rs:23` |
-| Keeper + web app | live on Railway | [/api/health](https://keeper-production-5d1aa693.up.railway.app/api/health) |
+| Keeper + web app | live on Railway | [/api/health](https://playswarm.xyz/api/health) |
 | Money | devnet test token (6 decimals) from a faucet; nothing real at stake | `keeper/src/join.ts:21` |
 | Other players | real wallets plus 4 house bots run by the keeper (devnet only), playing through the same program | `keeper/src/bots.ts` |
 
