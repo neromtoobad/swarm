@@ -1,9 +1,11 @@
 // The keeper's HTTP side: read-only state for the app and /stats, the devnet
 // join (faucet), and the static web app. Nothing here can move a player's
 // funds: every play, claim and withdrawal is signed by the player.
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
+import * as zlib from "node:zlib";
 import type { Program } from "@coral-xyz/anchor";
 import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { decodeEphemeralAta } from "@magicblock-labs/ephemeral-rollups-sdk";
@@ -91,9 +93,9 @@ export function serve(port: number, d: ApiDeps): http.Server {
     x: d.social.enabled,
     rules: {
       tooSafeBps: pricing.TOO_SAFE_BPS,
+      handSafeBps: pricing.HAND_SAFE_BPS,
       queenMaxBps: pricing.QUEEN_MAX_BPS,
       reachBps: pricing.GATE_REACH_BPS,
-      handSafeBps: pricing.HAND_SAFE_BPS,
       gatesPerPlayer: pricing.MAX_GATES_PER_ROUND,
       pullOutRefundBps: 9_000,
       rushEvery: 5,
@@ -436,7 +438,7 @@ ${verify ? `<p class="small"><a href="${e(verify)}" target="_blank" rel="noopene
         return json(res, 200, { wins: d.wins.forUser(me) });
       }
       if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "no such endpoint" });
-      return file(res, url.pathname);
+      return file(req, res, url);
     } catch (e) {
       const message = String(e instanceof Error ? e.message : e).slice(0, 200);
       const known = e instanceof HttpError || e instanceof SocialError;
@@ -486,15 +488,67 @@ function readJson(req: http.IncomingMessage): Promise<{ user: string; signed?: s
   });
 }
 
-function file(res: http.ServerResponse, pathname: string) {
-  // pretty routes for the two pages
+// Static files are read once, compressed once (brotli and gzip) and kept in
+// memory. Pages point at their script and stylesheet with ?v=<hash>, so a
+// browser keeps those for a year and only fetches them again after a deploy;
+// pages themselves are revalidated with an ETag (a 304 is a few bytes).
+type Cached = { body: Buffer; br?: Buffer; gz?: Buffer; etag: string; type: string; mtime: number };
+const cache = new Map<string, Cached>();
+const COMPRESS = new Set([".html", ".js", ".css", ".svg", ".json", ".map", ".txt"]);
+
+function load(target: string): Cached {
+  const mtime = fs.statSync(target).mtimeMs;
+  const hit = cache.get(target);
+  if (hit && hit.mtime === mtime) return hit;
+  let body = fs.readFileSync(target);
+  const ext = path.extname(target);
+  // point pages at the current build of their script and stylesheet
+  if (ext === ".html")
+    body = Buffer.from(
+      body.toString().replace(/(["'])(\/(?:js\/[\w.-]+\.js|[\w.-]+\.css))\1/g, (all, q: string, ref: string) => {
+        const dep = path.join(WEB, ref);
+        return dep.startsWith(WEB + path.sep) && fs.existsSync(dep) ? `${q}${ref}?v=${load(dep).etag.slice(1, 11)}${q}` : all;
+      }),
+    );
+  const small = !COMPRESS.has(ext) || body.length < 1024;
+  const entry: Cached = {
+    body,
+    br: small ? undefined : zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }),
+    gz: small ? undefined : zlib.gzipSync(body, { level: 9 }),
+    etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 22)}"`,
+    type: TYPES[ext] ?? "application/octet-stream",
+    mtime,
+  };
+  cache.set(target, entry);
+  return entry;
+}
+
+function file(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
+  // pretty routes for the pages
   const pages: Record<string, string> = { "/": "/index.html", "/stats": "/stats.html", "/leaderboard": "/leaderboard.html" };
-  const route = pages[pathname] ?? pathname;
-  const target = path.normalize(path.join(WEB, decodeURIComponent(route)));
+  const route = pages[url.pathname] ?? url.pathname;
+  let target: string;
+  try {
+    target = path.normalize(path.join(WEB, decodeURIComponent(route)));
+  } catch {
+    target = "";
+  }
   if (!target.startsWith(WEB + path.sep) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
     res.writeHead(404, { "content-type": "text/plain" });
     return res.end("not found");
   }
-  res.writeHead(200, { "content-type": TYPES[path.extname(target)] ?? "application/octet-stream", "cache-control": "no-cache" });
-  fs.createReadStream(target).pipe(res);
+  const f = load(target);
+  const cacheControl = url.searchParams.has("v") ? "public, max-age=31536000, immutable" : f.type.startsWith("text/html") ? "no-cache" : "public, max-age=3600";
+  const headers: Record<string, string> = { "content-type": f.type, "cache-control": cacheControl, etag: f.etag, vary: "accept-encoding" };
+  if (req.headers["if-none-match"] === f.etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  const accept = String(req.headers["accept-encoding"] ?? "");
+  let body = f.body;
+  if (f.br && /\bbr\b/.test(accept)) [body, headers["content-encoding"]] = [f.br, "br"];
+  else if (f.gz && /\bgzip\b/.test(accept)) [body, headers["content-encoding"]] = [f.gz, "gzip"];
+  headers["content-length"] = String(body.length);
+  res.writeHead(200, headers);
+  res.end(req.method === "HEAD" ? undefined : body);
 }

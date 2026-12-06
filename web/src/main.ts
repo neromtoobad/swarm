@@ -586,7 +586,12 @@ function render() {
   if (!$("hint").dataset.busy) restingHint();
 }
 
+// one request at a time: on a slow link a 400 ms timer would stack requests
+// up and their answers could land out of order
+let stateBusy = false;
 async function pollState() {
+  if (stateBusy) return;
+  stateBusy = true;
   try {
     state = await api.state(player?.pubkey, !board.hasPast);
     board.push(state);
@@ -626,6 +631,8 @@ async function pollState() {
     render();
   } catch {
     /* the next poll will try again */
+  } finally {
+    stateBusy = false;
   }
 }
 
