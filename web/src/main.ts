@@ -403,16 +403,40 @@ async function pull(roundId: number, index: number) {
   }
 }
 
-async function collect() {
-  if (!player) return;
+/** Smallest winnings worth a collect transaction: $0.01. */
+const COLLECT_MIN = 10_000;
+let collecting = false;
+let autoCollectAfter = 0;
+
+/**
+ * Guest and fast-play players never press Collect: winnings move to their
+ * balance as soon as they land. The claim is signed in this browser by the
+ * player's own key (guest) or their session key, never by the keeper.
+ * Wallet players without fast play still collect by hand, since each claim
+ * would open a wallet popup.
+ */
+const collectsItself = () => !!player && joined && (player.kind === "guest" || (!!session && session.validUntil > Date.now() / 1000 + 30));
+
+function autoCollect(credit: number) {
+  if (!collectsItself() || collecting || credit < COLLECT_MIN || Date.now() < autoCollectAfter) return;
+  void collect(credit);
+}
+
+/** Moves winnings to the balance. `auto` is the credit being collected without a press. */
+async function collect(auto?: number) {
+  if (!player || collecting) return;
+  collecting = true;
   const b = $<HTMLButtonElement>("collect");
   b.disabled = true;
   try {
     await chain.send(chain.er, await signMove([await chain.claimIx(player.pubkey, signerKey(), sessionPda())]));
-    toast("Collected to your balance", "quiet");
+    toast(auto ? `${usd(auto)} collected to your balance` : "Collected to your balance", "quiet");
+    void pollBalance();
   } catch (e) {
-    toast(errText(e), "bad");
+    if (auto) autoCollectAfter = Date.now() + 15_000; // try again later, quietly
+    else toast(errText(e), "bad");
   } finally {
+    collecting = false;
     b.disabled = false;
   }
 }
@@ -453,11 +477,14 @@ function render() {
     money("jackpot", s.jackpot);
     const me = s.me;
     money("credit", me ? me.credit : null);
-    const ready = !!me && me.credit >= 10_000;
+    const auto = collectsItself();
+    if (me) autoCollect(me.credit);
+    const ready = !!me && me.credit >= COLLECT_MIN && !auto;
     $<HTMLButtonElement>("collect").hidden = !ready;
     $("winCard").classList.toggle("ready", ready);
     // the whole card collects
-    $("winLabel").textContent = ready ? "Collect" : "Winnings";
+    $("winLabel").textContent = ready ? "Collect" : auto ? "Winnings · auto-collect" : "Winnings";
+    $("winCard").title = auto ? "Winnings move to your balance on their own as soon as a round pays" : "";
     $("streak").textContent = me ? String(me.streak) : "0";
     document.querySelectorAll("#pips i").forEach((p, i) => p.classList.toggle("on", !!me && i < me.streak));
     $("rank").hidden = !me;
