@@ -12,10 +12,11 @@ import anchor from "@coral-xyz/anchor";
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { serve } from "./api.js";
 import { Bots } from "./bots.js";
-import { clients, loadArenaFile, loadKey, NETWORK, PROGRAM_ID, sleep } from "./chain.js";
+import { clients, loadArenaFile, loadKey, NETWORK, PROGRAM_ID, ROOT, sleep } from "./chain.js";
 import { Crank } from "./crank.js";
 import { Phoenix } from "./phoenix.js";
 import { Snapshot } from "./snapshot.js";
+import { Social } from "./social.js";
 import { Vol } from "./vol.js";
 import { Wins } from "./wins.js";
 
@@ -65,6 +66,8 @@ async function main() {
   if (webOnly) log("web-only mode: serving the app and reading state; not cranking, posting volatility or running bots");
 
   const crank = new Crank(er, erProgram, keeper, arena, ledger, feed, roundSecs, lockSecs, snap, log);
+  const social = new Social(process.env.SWARM_DATA_DIR || path.join(ROOT, "data"), log);
+  if (social.enabled) log("sign in with X: on");
   const wins = new Wins(keeper.secretKey, er, erProgram as unknown as anchor.Program, log);
   crank.onPaid = (sig, r, players) => wins.fromPay(sig, r, players);
   // Phoenix's SOL-PERP mark as a second opinion on the oracle price
@@ -90,6 +93,7 @@ async function main() {
     snap,
     crank,
     wins,
+    social,
     vol,
     phoenix,
     botKeys: () => bots?.keys() ?? new Set(),

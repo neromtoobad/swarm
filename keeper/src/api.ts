@@ -14,6 +14,7 @@ import type { Crank } from "./crank.js";
 import type { Phoenix } from "./phoenix.js";
 import { checkReturnedJoin, DEVNET_FAUCET_LAMPORTS, DEVNET_FAUCET_TOKENS, joinTx } from "./join.js";
 import * as pricing from "./pricing.js";
+import { SocialError, type Social } from "./social.js";
 import type { Snapshot } from "./snapshot.js";
 import type { Vol } from "./vol.js";
 import type { Wins } from "./wins.js";
@@ -55,6 +56,7 @@ export type ApiDeps = {
   snap: Snapshot;
   crank: Crank;
   wins: Wins;
+  social: Social;
   vol: Vol;
   phoenix: Phoenix;
   botKeys: () => Set<string>;
@@ -86,6 +88,7 @@ export function serve(port: number, d: ApiDeps): http.Server {
     roundSecs: d.roundSecs,
     lockSecs: d.lockSecs,
     faucet: NETWORK === "devnet" && !!d.admin,
+    x: d.social.enabled,
     rules: {
       tooSafeBps: pricing.TOO_SAFE_BPS,
       queenMaxBps: pricing.QUEEN_MAX_BPS,
@@ -173,6 +176,36 @@ export function serve(port: number, d: ApiDeps): http.Server {
         .map((p) => ({ user: p.user.toBase58(), bot: bots.has(p.user.toBase58()), ...p.record })),
       recentRounds: d.crank.history.slice(0, 30),
       since: d.arenaFile.createdAt,
+    };
+  };
+
+  /**
+   * The public leaderboard: people only (house bots don't rank), every number
+   * read from each player's on-chain record, with the X profile they linked.
+   * Ranked by profit: what the program paid them minus what they staked.
+   */
+  const leaderboard = () => {
+    const bots = d.botKeys();
+    const rows = d.snap.players
+      .filter((p) => p.record.gates > 0 && !bots.has(p.user.toBase58()))
+      .map((p) => {
+        const user = p.user.toBase58();
+        const x = d.social.profile(user);
+        return {
+          user,
+          x: x ? { username: x.username, name: x.name, avatar: x.avatar } : null,
+          profit: p.record.won - p.record.staked,
+          ...p.record,
+        };
+      })
+      .sort((a, b) => b.profit - a.profit || b.won - a.won || b.threaded - a.threaded);
+    return {
+      network: NETWORK,
+      x: d.social.enabled,
+      at: d.snap.playersAt,
+      people: rows.length,
+      linked: rows.filter((r) => r.x).length,
+      players: rows.slice(0, 200).map((r, i) => ({ rank: i + 1, ...r })),
     };
   };
 
@@ -364,6 +397,38 @@ ${verify ? `<p class="small"><a href="${e(verify)}" target="_blank" rel="noopene
         const r = await startJoin(user, ip);
         return json(res, 200, "tx" in r ? { tx: r.tx } : r);
       }
+      if (url.pathname === "/api/leaderboard") return json(res, 200, leaderboard());
+      if (url.pathname === "/api/x/profile") {
+        const user = new PublicKey(url.searchParams.get("user") ?? "").toBase58();
+        return json(res, 200, { profile: d.social.profile(user) ?? null });
+      }
+      if (url.pathname === "/api/x/start" && req.method === "POST") {
+        // the wallet signed linkMessage; send the player to X to approve
+        const body = await readJson(req);
+        const redirect = process.env.X_CALLBACK_URL || `${origin}/api/x/callback`;
+        return json(res, 200, { url: d.social.start(new PublicKey(body.user).toBase58(), Number(body.ts), String(body.sig ?? ""), redirect) });
+      }
+      if (url.pathname === "/api/x/callback") {
+        // X sends the player back here: finish, then back to the game either way
+        const back = (q: string) => {
+          res.writeHead(302, { location: `/?${q}`, "cache-control": "no-store" });
+          res.end();
+        };
+        const state = url.searchParams.get("state") ?? "";
+        const code = url.searchParams.get("code");
+        if (!code) return back("x=cancelled");
+        try {
+          await d.social.finish(state, code);
+          return back("x=linked");
+        } catch (e) {
+          return back(`x=error&why=${encodeURIComponent(e instanceof SocialError ? e.message : "Something went wrong with X. Try again")}`);
+        }
+      }
+      if (url.pathname === "/api/x/unlink" && req.method === "POST") {
+        const body = await readJson(req);
+        d.social.unlink(new PublicKey(body.user).toBase58(), Number(body.ts), String(body.sig ?? ""));
+        return json(res, 200, { unlinked: true });
+      }
       if (url.pathname === "/api/wins") {
         // a player's recent paid wins, each with a sealed card id for sharing
         const me = new PublicKey(url.searchParams.get("player") ?? "").toBase58();
@@ -373,8 +438,9 @@ ${verify ? `<p class="small"><a href="${e(verify)}" target="_blank" rel="noopene
       return file(res, url.pathname);
     } catch (e) {
       const message = String(e instanceof Error ? e.message : e).slice(0, 200);
-      if (!(e instanceof HttpError)) d.log("api", url.pathname, String(e).slice(0, 200));
-      const status = e instanceof HttpError ? e.status : 400;
+      const known = e instanceof HttpError || e instanceof SocialError;
+      if (!known) d.log("api", url.pathname, String(e).slice(0, 200));
+      const status = known ? e.status : 400;
       // Blink clients show `message`; the app reads `error`
       return action ? json(res, status, { message }, ACTION_HEADERS) : json(res, status, { error: message });
     }
@@ -402,7 +468,7 @@ function json(res: http.ServerResponse, status: number, body: unknown, headers: 
   res.end(JSON.stringify(body));
 }
 
-function readJson(req: http.IncomingMessage): Promise<{ user: string; signed?: string; account?: string }> {
+function readJson(req: http.IncomingMessage): Promise<{ user: string; signed?: string; account?: string; ts?: number; sig?: string }> {
   return new Promise((resolve, reject) => {
     let raw = "";
     req.on("data", (c) => {
@@ -421,7 +487,8 @@ function readJson(req: http.IncomingMessage): Promise<{ user: string; signed?: s
 
 function file(res: http.ServerResponse, pathname: string) {
   // pretty routes for the two pages
-  const route = pathname === "/" ? "/index.html" : pathname === "/stats" ? "/stats.html" : pathname;
+  const pages: Record<string, string> = { "/": "/index.html", "/stats": "/stats.html", "/leaderboard": "/leaderboard.html" };
+  const route = pages[pathname] ?? pathname;
   const target = path.normalize(path.join(WEB, decodeURIComponent(route)));
   if (!target.startsWith(WEB + path.sep) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
     res.writeHead(404, { "content-type": "text/plain" });

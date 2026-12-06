@@ -15,3 +15,6 @@ keys/
 web/js/
 .DS_Store
 tests-magicsvm/target/
+
+# X sign-in links (profiles.json)
+data/
