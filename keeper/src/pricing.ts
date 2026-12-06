@@ -6,6 +6,8 @@ export const SECS_PER_YEAR = 31_536_000;
 export const CHANCE_FLOOR_BPS = 200;
 export const CHANCE_CEIL_BPS = 9_900;
 export const TOO_SAFE_BPS = 5_000;
+/** One player's gates in a round add up to at most this (program: HAND_SAFE_BPS). */
+export const HAND_SAFE_BPS = 6_500;
 /** Gates one player can drop in one round (the program's MAX_GATES_PER_ROUND). */
 export const MAX_GATES_PER_ROUND = 2;
 export const QUEEN_MAX_BPS = 1_000;

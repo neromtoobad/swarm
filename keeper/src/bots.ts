@@ -13,7 +13,7 @@ import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transa
 import { ata, NETWORK, playerPda, PROGRAM_ID, RING, send } from "./chain.js";
 import { ensureAtaIx } from "./custody.js";
 import { DEVNET_FAUCET_LAMPORTS, joinTx } from "./join.js";
-import { chanceBps, GATE_REACH_BPS, sigmaOver, TOO_SAFE_BPS } from "./pricing.js";
+import { chanceBps, GATE_REACH_BPS, HAND_SAFE_BPS, sigmaOver } from "./pricing.js";
 import type { Snapshot } from "./snapshot.js";
 
 const { BN } = anchor;
@@ -115,7 +115,7 @@ export class Bots {
       if (Math.abs(lo - p0) > reach || Math.abs(hi - p0) > reach) continue;
       const chance = chanceBps(p0, lo, hi, secs, ledger.volBps);
       const spent = this.spent.get(key) ?? 0;
-      if (spent + chance > TOO_SAFE_BPS - 300) continue;
+      if (spent + chance > HAND_SAFE_BPS - 300) continue;
       const stake = [0.5, 0.5, 1, 1, 2, 5][Math.floor(Math.random() * 6)] * 1_000_000;
       const ix = await this.erProgram.methods
         .placeGate(new BN(id), tick, new BN(lo), new BN(hi), new BN(stake))

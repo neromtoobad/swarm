@@ -93,6 +93,7 @@ export function serve(port: number, d: ApiDeps): http.Server {
       tooSafeBps: pricing.TOO_SAFE_BPS,
       queenMaxBps: pricing.QUEEN_MAX_BPS,
       reachBps: pricing.GATE_REACH_BPS,
+      handSafeBps: pricing.HAND_SAFE_BPS,
       gatesPerPlayer: pricing.MAX_GATES_PER_ROUND,
       pullOutRefundBps: 9_000,
       rushEvery: 5,

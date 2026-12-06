@@ -519,11 +519,10 @@ pub mod swarm {
         let first = hand.stage == Stage::Empty;
         require!(first || (hand.stage == Stage::Placed && hand.round_id == round_id), SwarmError::HandBusy);
         require!((hand.count as usize) < MAX_GATES_PER_ROUND, SwarmError::HandFull);
-        // all of a player's gates in a round together stay under the same cap
-        // as one gate, so two gates on either side of the price can't make a
-        // near-sure win
+        // all of a player's gates in a round together stay under a cap, so two
+        // gates on either side of the price can't make a near-sure win
         let held: u32 = if first { 0 } else { hand.live_gates().iter().map(|g| g.chance_bps as u32).sum() };
-        require!(held + chance as u32 <= math::TOO_SAFE_BPS as u32, SwarmError::HandTooSafe);
+        require!(held + chance as u32 <= math::HAND_SAFE_BPS as u32, SwarmError::HandTooSafe);
 
         // take the stake: directly if the wallet signed, through the arena's
         // approval if a session key signed

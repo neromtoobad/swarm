@@ -25,7 +25,7 @@ export type Config = {
   faucet: boolean;
   /** Sign in with X is set up on this keeper. */
   x?: boolean;
-  rules: { tooSafeBps: number; queenMaxBps: number; reachBps: number; gatesPerPlayer: number; pullOutRefundBps: number; rushEvery: number };
+  rules: { tooSafeBps: number; handSafeBps?: number; queenMaxBps: number; reachBps: number; gatesPerPlayer: number; pullOutRefundBps: number; rushEvery: number };
 };
 export type Gate = { tick: number; lo: number; hi: number; stake: number; chanceBps: number; weight: number; threaded: boolean; user?: string; bot?: boolean };
 export type RoundView = {

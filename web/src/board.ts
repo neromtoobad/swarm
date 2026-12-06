@@ -210,7 +210,7 @@ export class Board {
       }
       // the smallest gate the board can draw prices around 2%; leave room for it
       if (this.chanceLeft(round.roundId) < 400) {
-        this.onHint(`Your gates here already add up to ${Math.round(this.cfg.rules.tooSafeBps / 100)}%`);
+        this.onHint(`Your gates here already add up to ${Math.round((this.cfg.rules.handSafeBps ?? this.cfg.rules.tooSafeBps) / 100)}%`);
         return;
       }
     }
@@ -267,9 +267,13 @@ export class Board {
     };
   }
 
-  /** Chance left for one more gate in this round: the program caps the sum of a player's gates. */
+  /**
+   * Chance left for one more gate in this round: one gate is capped at
+   * tooSafeBps, and the program caps the sum of a player's gates at handSafeBps.
+   */
   private chanceLeft(roundId: number): number {
-    return this.cfg.rules.tooSafeBps - this.myGates(roundId).chance;
+    const hand = this.cfg.rules.handSafeBps ?? this.cfg.rules.tooSafeBps;
+    return Math.min(this.cfg.rules.tooSafeBps, hand - this.myGates(roundId).chance);
   }
 
   /**

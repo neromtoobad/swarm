@@ -15,10 +15,12 @@ const SECS_PER_YEAR: f64 = 31_536_000.0;
 pub const CHANCE_FLOOR_BPS: u16 = 200;
 pub const CHANCE_CEIL_BPS: u16 = 9_900;
 /// A gate likelier than this is refused: gates top out at a medium (coin-flip)
-/// length, so nobody can buy a near-sure thing. The program holds the sum of
-/// one player's gates in a round to the same cap, so the chance that any of
-/// them threads is at most this too.
+/// length, so nobody can buy a near-sure thing.
 pub const TOO_SAFE_BPS: u16 = 5_000;
+/// The sum of one player's gates in a round is held to this, so the chance
+/// that any of them threads is at most this: a second gate gets some room,
+/// but two gates on either side of the price can't make a near-sure win.
+pub const HAND_SAFE_BPS: u16 = 6_500;
 
 /// A threaded gate placed at this chance or lower is a queen gate.
 pub const QUEEN_MAX_BPS: u16 = 1_000;
@@ -263,11 +265,11 @@ mod tests {
 
     #[test]
     fn playing_alone_never_beats_break_even() {
-        // the safest hand allowed (any gates adding up to TOO_SAFE_BPS, so at
+        // the safest hand allowed (any gates adding up to HAND_SAFE_BPS, so at
         // most that chance that one threads), alone in a round, huge jackpot
         for rush in [false, true] {
             let s = split(round(1_000_000, 1_000_000_000, rush, true, false));
-            let ev = s.winners as u128 * TOO_SAFE_BPS as u128 / BPS as u128;
+            let ev = s.winners as u128 * HAND_SAFE_BPS as u128 / BPS as u128;
             assert!(ev < 1_000_000, "rush {rush}: {ev}");
         }
     }

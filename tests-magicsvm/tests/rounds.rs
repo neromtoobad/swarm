@@ -751,8 +751,8 @@ fn a_round_from_gates_to_claims() {
     let d1 = w.place(&pd, &pd, None, round_id, 8, P - s10 / 2, P + s10 / 2, 1_000_000);
     w.er(&[&d], vec![d1], "D places");
     // a second gate on the other side of the price at the same second would
-    // make a near-sure pair: the hand's chances add up past 50%
-    let d2 = w.place(&pd, &pd, None, round_id, 8, P + s10 / 2, P + 3 * s10 / 2, 1_000_000);
+    // make a near-sure pair: the hand's chances add up past 65%
+    let d2 = w.place(&pd, &pd, None, round_id, 8, P + s10 / 2, P + 5 * s10 / 2, 1_000_000);
     w.er_fails(&[&d], vec![d2], "HandTooSafe");
     let d_out = w.pull(&pd, round_id, 0);
     w.er(&[&d], vec![d_out], "D pulls out");
