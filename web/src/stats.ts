@@ -10,7 +10,7 @@ type Stats = {
   byPeople: { gates: number; staked: number; won: number };
   byHouseBots: { gates: number; staked: number; won: number };
   leaders: { user: string; bot: boolean; gates: number; threaded: number; won: number }[];
-  recentRounds: { roundId: number; pot: number; gates: number; threaded: number; winnersPool: number; queensPool: number; closing: number; void: boolean }[];
+  recentRounds: { roundId: number; pot: number; gates: number; threaded: number; winnersPool: number; queensPool: number; closing: number; void: boolean; reason?: string }[];
   since: string;
 };
 
@@ -44,7 +44,7 @@ async function refresh() {
     s.recentRounds
       .slice(0, 15)
       .map(
-        (r) => `<tr><td>${r.roundId}${r.void ? ' <span class="pill void">void</span>' : ""}</td><td class="n">${usd(r.pot)}</td><td class="n">${r.gates}</td><td class="n">${r.threaded}</td><td class="n">${usd(r.winnersPool + r.queensPool)}</td><td class="n">${r.closing ? `$${(r.closing / 1e8).toFixed(2)}` : "–"}</td></tr>`,
+        (r) => `<tr><td>${r.roundId}${r.void ? ` <span class="pill void" title="${r.reason === "price check" ? "Phoenix and the oracle disagreed, so the keeper stopped recording it" : "A second was recorded late"}">void${r.reason === "price check" ? " · prices disagreed" : ""}</span>` : ""}</td><td class="n">${usd(r.pot)}</td><td class="n">${r.gates}</td><td class="n">${r.threaded}</td><td class="n">${usd(r.winnersPool + r.queensPool)}</td><td class="n">${r.closing ? `$${(r.closing / 1e8).toFixed(2)}` : "–"}</td></tr>`,
       )
       .join("") || `<tr><td colspan="6">No rounds settled yet</td></tr>`;
   $("leaders").innerHTML =

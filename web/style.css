@@ -45,6 +45,12 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .coin svg { width: 13px; height: 11px; }
 .price #price { font: 500 18px "Geist Mono", monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
 .price small { font: 400 11px "Geist Mono", monospace; color: var(--faint); }
+.phx { display: inline-flex; align-items: baseline; gap: 6px; font: 400 12px "Geist Mono", monospace; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 1100px) { .phx i { display: none; } }
+.phx b { font-weight: 500; color: var(--ink); }
+.phx i { font-style: normal; color: var(--faint); }
+.phx:hover { border-color: var(--ink); }
+.phx.off i { color: var(--lose); }
 nav { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .link { color: var(--muted); text-decoration: none; padding: 8px 10px; font-weight: 500; border-radius: 8px; }
 .link:hover { color: var(--ink); background: var(--bg); }
@@ -194,7 +200,7 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   header { gap: 8px; padding: 10px 12px; }
   .logo { font-size: 15px; gap: 6px; }
   .logo img { width: 26px; height: 26px; }
-  .sep, .built, #how, .link, .price small { display: none; }
+  .sep, .built, #how, .link, .price small, .phx { display: none; }
   .price { margin-left: auto; }
   .price #price { font-size: 15px; }
   nav { margin-left: auto; }

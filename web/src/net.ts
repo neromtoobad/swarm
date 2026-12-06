@@ -38,6 +38,8 @@ export type RoundView = {
   winnersPool: number;
   queensPool: number;
   rush: boolean;
+  /** The keeper stopped recording it because Phoenix and the oracle disagree. */
+  held?: boolean;
   prices: (number | null)[];
   crowd: Gate[];
 };
@@ -52,6 +54,8 @@ export type Balance = { wallet: number; rollup: number; parked: number; delegate
 export type State = {
   now: number;
   price: number;
+  /** Phoenix's SOL-PERP mark price, the keeper's second opinion on the oracle. */
+  phoenix?: { mark: number | null; gapBps: number | null; limitBps: number; holding: boolean; trade: string };
   volBps: number;
   jackpot: number;
   paused: boolean;

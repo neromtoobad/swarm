@@ -427,6 +427,21 @@ function errText(e: unknown): string {
 
 // ---- live state -----------------------------------------------------------------
 
+let phoenixHolding = false;
+/** Phoenix's SOL-PERP price next to the oracle's, and a warning when the keeper holds rounds over a gap. */
+function showPhoenix(s: State) {
+  const p = s.phoenix;
+  const chip = $<HTMLAnchorElement>("phx");
+  chip.hidden = !p || p.mark === null;
+  if (!p || p.mark === null) return;
+  chip.href = p.trade;
+  $("phxPrice").textContent = `$${p.mark.toFixed(2)}`;
+  $("phxGap").textContent = p.gapBps === null ? "" : `${(p.gapBps / 100).toFixed(2)}% apart`;
+  chip.classList.toggle("off", p.holding);
+  if (p.holding && !phoenixHolding) toast(`Phoenix and the oracle are over ${p.limitBps / 100}% apart: live rounds void and refund until they agree`, "bad");
+  phoenixHolding = p.holding;
+}
+
 function render() {
   const who = $("who");
   who.innerHTML = player ? `${player.kind === "guest" ? '<span class="who-kind">Guest </span>' : ""}${short(player.pubkey.toBase58())}` : "Connect";
@@ -434,6 +449,7 @@ function render() {
   const s = state;
   if (s) {
     $("price").textContent = s.price ? `$${(s.price / 1e8).toFixed(2)}` : "…";
+    showPhoenix(s);
     money("jackpot", s.jackpot);
     const me = s.me;
     money("credit", me ? me.credit : null);

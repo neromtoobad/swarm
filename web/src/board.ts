@@ -710,7 +710,8 @@ export class Board {
     const left = Math.max(x0 + 12, 8);
     const n = this.narrow;
     let label: string;
-    if (r.phase === "void") label = n ? "Void" : "Void · refunding";
+    if (r.phase === "void") label = n ? "Void" : r.held ? "Void · prices disagreed" : "Void · refunding";
+    else if (live && r.held) label = n ? "Held" : "Held · prices disagree";
     else if (r.phase === "scoring" || r.phase === "paying")
       label = r.threaded ? (n ? "Paying" : `Paying ${r.threaded} gate${r.threaded === 1 ? "" : "s"}`) : "Scoring";
     else if (live && now >= r.start + this.cfg.roundSecs) label = "Scoring";
