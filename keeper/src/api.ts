@@ -31,7 +31,8 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 const JOINS_PER_HOUR = Number(process.env.SWARM_JOINS_PER_HOUR || 60);
-const JOINS_PER_IP_HOUR = 3;
+/** Many phones share one public IP (mobile networks, campus wifi), so this stays configurable. */
+const JOINS_PER_IP_HOUR = Number(process.env.SWARM_JOINS_PER_IP_HOUR || 3);
 /** Blink joins arrive through the Blink client's proxy, so they share one hourly budget instead of a per-IP one. */
 const BLINK_JOINS_PER_HOUR = Number(process.env.SWARM_BLINK_JOINS_PER_HOUR || 20);
 const DEVNET_CHAIN = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
