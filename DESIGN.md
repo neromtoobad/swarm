@@ -6,10 +6,10 @@ SWARM is a 20-second prediction game on the SOL price. You draw a gate ahead of 
 
 - **Rounds.** A round lasts 20 seconds. Gates go into the next round until 5 seconds before it starts.
 - **Gates.** A gate is a price range `[lo, hi]` at one whole second (1–20) of the round. Each player may drop up to 2 gates per round.
-- **Chance.** When a gate is placed, the program prices it: the chance the price sits inside the range at that second, treating the price as a random walk at the recent volatility, `p = Φ((hi − p₀)/s) − Φ((lo − p₀)/s)`. The chance is clamped to 2–99%. Gates likelier than 50% are refused: a gate can be at most medium length.
+- **Chance.** When a gate is placed, the program prices it: the chance the price sits inside the range at that second, treating the price as a random walk at the recent volatility, `p = Φ((hi − p₀)/s) − Φ((lo − p₀)/s)`. The chance is clamped to 2–99%. Gates likelier than 50% are refused: a gate can be at most medium length. A player's gates in one round may add up to at most 50% too, so two gates either side of the price can't make a sure thing.
 - **Payouts.** Every threaded gate shares the pot by weight = stake ÷ chance, so a tight gate earns a bigger share than a wide one for the same stake.
 - **Rake.** 5% of each pot: 2% fee, 3% to the jackpot. A round nobody threads sends its pot, less the fee, to the jackpot.
-- **Jackpot drip.** A round with winners also pays out 5% of the jackpot, capped at 10% of the pot. Every fifth round is a **rush round**: 15%, capped at 20% of the pot. The caps keep even the safest gate (50%) played alone below break-even: 0.50 × (0.95 + 0.20) < 1.
+- **Jackpot drip.** A round with winners also pays out 5% of the jackpot, capped at 10% of the pot. Every fifth round is a **rush round**: 15%, capped at 20% of the pot. The caps keep even the safest hand (gates adding up to 50%) played alone below break-even: 0.50 × (0.95 + 0.20) < 1.
 - **Queen gate.** A threaded gate whose chance was 10% or less also shares half of the jackpot with any other threaded queens, by weight, up to 5× its own stake. What a queen can't take stays in the jackpot, so a minimum-stake queen can't empty it.
 - **Streak.** Each round in a row with a threaded gate adds 10% to the weight of your next gates, up to 5 rounds.
 - **Pulling out.** Before lock you can pull a gate out and get 90% of its stake back.

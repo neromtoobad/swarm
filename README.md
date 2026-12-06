@@ -4,7 +4,7 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 
 **Live (devnet):** https://playswarm.xyz/?intro=0 · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
 
-**Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 365+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://playswarm.xyz/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
+**Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 16,000+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://playswarm.xyz/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
 
 ![The SWARM board: the live SOL price on the left, open rounds with players' gates on the right](docs/board.png)
 
@@ -26,24 +26,24 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 
 | Claim | Where in code | Check |
 |---|---|---|
-| A gate's chance is computed on chain at placement, from the oracle price and the posted volatility (normal-CDF of the price at that second) | `programs/swarm/src/lib.rs:509-514`, `crates/swarm-math/src/lib.rs:59` | `npm run test:math`; `tests-magicsvm/tests/rounds.rs:762` |
-| Gates top out at a medium length: likelier than 50% is refused, both edges must sit within 5% of the price, and a player drops at most 2 gates per round | `programs/swarm/src/lib.rs:510-515`, `:521`, `crates/swarm-math/src/lib.rs:19`, `programs/swarm/src/state.rs:12` | `rounds.rs:711-716` (`GateTooSafe`, `GateTooFar`), `rounds.rs:743` (`HandFull`) |
-| Threaded gates split the pot by stake ÷ chance (+10% per streak round, up to 5); queens (≤ 10% chance) also share half the jackpot, up to 5× their stake each | `crates/swarm-math/src/lib.rs:82`, `:103`, `programs/swarm/src/lib.rs:434-440` | `rounds.rs:793-803`, `npm run test:math` (`a_queen_takes_at_most_five_times_its_stake`) |
-| 5% rake: 2% fee, 3% to the jackpot; a round nobody threads sends its pot (less the fee) to the jackpot; the jackpot drip is capped at 10% of the pot (20% on rushes), so playing alone is never +EV | `crates/swarm-math/src/lib.rs:141-158` | `rounds.rs:816-817` |
-| The keeper records each second's price; the program reads the oracle itself and rejects prices older than 10 s, so the keeper can't choose the price | `programs/swarm/src/lib.rs:316-345`, `programs/swarm/src/custody.rs:20-27` | `rounds.rs:774` |
-| A second recorded more than 2 s late voids the whole round and refunds every stake in full; anyone can trigger the void | `programs/swarm/src/lib.rs:42`, `:367-375`, `:649-654`, `:464-491` | `rounds.rs:845` `a_missed_second_voids_and_refunds` |
-| Scoring, payouts and refunds are permissionless cranks | `programs/swarm/src/lib.rs:379`, `:417`, `:898-906` (`Crank`: any signer) | Rollup txs from `tools/check-live.ts` |
-| Pulling a gate out before lock returns 90% | `programs/swarm/src/lib.rs:572-612`, `crates/swarm-math/src/lib.rs:89` | `rounds.rs:753-755` |
-| Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:498`, `:525-543`; `web/src/main.ts:201-224`; `web/src/net.ts:164-191` | `rounds.rs:746`, `:808` |
-| Moving tokens between your wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers) | `web/src/net.ts:199-204`, `web/src/main.ts:226-275` | Account sheet in the live app |
-| No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10% (the program upgrade key is separate; see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:633-639` | `rounds.rs:726` (`NotAdmin`) |
-| Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:163-174`, `programs/swarm/src/lib.rs:302-311` | `npm run test:math` |
+| A gate's chance is computed on chain at placement, from the oracle price and the posted volatility (normal-CDF of the price at that second) | `programs/swarm/src/lib.rs:509-514`, `crates/swarm-math/src/lib.rs:59` | `npm run test:math`; `tests-magicsvm/tests/rounds.rs:766` |
+| Gates top out at a medium length: likelier than 50% is refused, both edges must sit within 5% of the price, a player drops at most 2 gates per round, and one player's gates in a round add up to at most 50% (so two gates either side of the price can't make a sure thing) | `programs/swarm/src/lib.rs:510-515`, `:521`, `:522-526`, `crates/swarm-math/src/lib.rs:21`, `programs/swarm/src/state.rs:12` | `rounds.rs:711-716` (`GateTooSafe`, `GateTooFar`), `rounds.rs:743` (`HandFull`), `rounds.rs:756` (`HandTooSafe`) |
+| Threaded gates split the pot by stake ÷ chance (+10% per streak round, up to 5); queens (≤ 10% chance) also share half the jackpot, up to 5× their stake each | `crates/swarm-math/src/lib.rs:84`, `:105`, `programs/swarm/src/lib.rs:434-440` | `rounds.rs:797-807`, `npm run test:math` (`a_queen_takes_at_most_five_times_its_stake`) |
+| 5% rake: 2% fee, 3% to the jackpot; a round nobody threads sends its pot (less the fee) to the jackpot; the jackpot drip is capped at 10% of the pot (20% on rushes). With a player's gates capped at 50% in total, playing alone is never +EV: 0.50 × (0.95 + 0.20) < 1 | `crates/swarm-math/src/lib.rs:143-160`, `programs/swarm/src/lib.rs:522-526` | `rounds.rs:820-821`, `npm run test:math` (`playing_alone_never_beats_break_even`) |
+| The keeper triggers each second's record, but the price written is the oracle's: the program reads the feed itself and rejects prices older than 10 s. The keeper only picks the moment within a 2 s window, and a skipped second voids the round with full refunds (see Trust model) | `programs/swarm/src/lib.rs:316-345`, `programs/swarm/src/custody.rs:20-27` | `rounds.rs:778` (every recorded second equals the oracle price) |
+| A second recorded more than 2 s late voids the whole round and refunds every stake in full; anyone can trigger the void | `programs/swarm/src/lib.rs:42`, `:367-375`, `:654-659`, `:464-491` | `rounds.rs:849` `a_missed_second_voids_and_refunds` |
+| Scoring, payouts and refunds are permissionless cranks | `programs/swarm/src/lib.rs:379`, `:417`, `:903-911` (`Crank`: any signer) | Rollup txs from `tools/check-live.ts` |
+| Pulling a gate out before lock returns 90% | `programs/swarm/src/lib.rs:577-617`, `crates/swarm-math/src/lib.rs:91` | `rounds.rs:757-759` |
+| Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:498`, `:530-548`; `web/src/main.ts:304-326`; `web/src/net.ts:173-198`, `:201` | `rounds.rs:746`, `:812` |
+| Moving tokens between your wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers) | `web/src/net.ts:209-214`, `web/src/main.ts:329-363` | Account sheet in the live app |
+| No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10%. The admin can replace the keeper, and the program upgrade key is separate (see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:638-644` | `rounds.rs:726` (`NotAdmin`) |
+| Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:165-176`, `programs/swarm/src/lib.rs:302-311` | `npm run test:math` |
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
-| Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:30-31` | Play as guest in the live app |
-| Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/main.ts:40`, `web/src/sound.ts:94` | Play a round in the live app |
+| Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:32-33` | Play as guest in the live app |
+| Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/main.ts:40`, `web/src/sound.ts:131` | Play a round in the live app |
 | Share cards show only paid wins: each comes from a `Paid` event in a pay transaction the keeper sent and saw confirmed, and the card link carries its facts sealed with an HMAC, so nobody can make a card for a win that didn't happen | `keeper/src/wins.ts:52`, `:87`, `:113`; `keeper/src/crank.ts:128` | Change one character of a `/w/…` link: the page falls back to the plain SWARM card |
 | The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:210-235`, `:300-317` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) |
-| House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:48`, `web/src/stats.ts:37`, `:48` | [/stats](https://playswarm.xyz/stats) |
+| House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:56`, `web/src/stats.ts:39`, `:42` | [/stats](https://playswarm.xyz/stats) |
 
 ## What's real
 
@@ -63,7 +63,7 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 - **Mainnet.** The program, keeper and app are network-aware (`SWARM_NETWORK=mainnet` refuses bots and the faucet, and `npm run arena` needs `SWARM_CONFIRM_MAINNET=yes`), but no mainnet arena exists. It needs SOL for rent and a USDC jackpot seed.
 - **Multisig admin and upgrade key.** Both are single keys on devnet.
 - **Browser-extension wallets, tested end to end.** Wallet-standard connect (Phantom, Solflare, Backpack) and the fast-play session flow are written; the session flow is tested in the program tests and by script, and the app is tested end to end with the guest wallet, not yet with an installed extension.
-- **Demo video** and a custom domain.
+- **Demo video.**
 - The keeper's recent-rounds list on `/stats` is kept in memory and restarts empty after a deploy; the totals come from the chain.
 - **Blinks unfurling inside X.** X shows a Blink inline only once Dialect's registry approves the domain; until then the share link previews as a card and the Blink opens on dial.to.
 - A win card's link to its pay transaction is kept in memory; after a redeploy the card still opens (its facts are in the link) and links to the player account instead.
@@ -84,11 +84,11 @@ A 20-second price call is a fun, quick bet. Today it's offered by operators who 
 
 ## How it works
 
-1. **Join.** A wallet signs one base-layer transaction that creates a player account, delegates it to the rollup, and moves tokens onto the rollup (`keeper/src/join.ts`, `web/src/main.ts:165`).
+1. **Join.** A wallet signs one base-layer transaction that creates a player account, delegates it to the rollup, and moves tokens onto the rollup (`keeper/src/join.ts`, `web/src/main.ts:268`).
 2. **Place.** Pressing inside an open round and dragging sets the price range and the second; `place_gate` prices it from the oracle and takes the stake into the program vault (`programs/swarm/src/lib.rs:499`, `web/src/board.ts`).
 3. **Record.** Every second the keeper calls `record`, which writes the oracle price into the round (`programs/swarm/src/lib.rs:316`, `keeper/src/crank.ts`). Miss a second by more than 2 s and the round is void.
 4. **Score and pay.** After the last second, `score` marks threaded gates, the pot is split, and `pay` credits each player (`programs/swarm/src/lib.rs:379`, `:417`).
-5. **Collect.** `claim` moves winnings to the player's rollup token account; the account sheet moves them to the wallet in one transaction (`programs/swarm/src/lib.rs:616`, `web/src/net.ts:199`).
+5. **Collect.** `claim` moves winnings to the player's rollup token account; the account sheet moves them to the wallet in one transaction (`programs/swarm/src/lib.rs:621`, `web/src/net.ts:209`).
 
 ```
 wallet ──join (1 tx)──▶ base layer ──delegate──▶ MagicBlock rollup (devnet-eu)
@@ -109,9 +109,10 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 
 - **Upgrade key** (`DhRZCvbx…`, one key on devnet): the program is upgradeable, so whoever holds this key could replace the code, including the rules for the vault. It is the biggest trust assumption today. Before mainnet it moves to a multisig or the program is made immutable.
 - **The vault is program-owned.** Tokens leave it only through `pull_out` (90% back to the player), `claim` (the player's own credit, to the player's own token account) and `withdraw_fees` (the fee counter only, to the admin).
-- **Keeper key** (`Ddw9JRSB…`): may call `record` and `post_vol` only. It can't choose the price (the program reads the oracle and rejects stale prices) and can only choose the moment within a 2 s window; missing it voids and refunds the round. Volatility posts are held to 6–250% and to 25% of the last posted value per update, however long ago it was posted. Volatility sets the odds of new gates only.
+- **Keeper key** (`Ddw9JRSB…`): may call `record` and `post_vol` only. It can't choose the price (the program reads the oracle and rejects stale prices) and can only choose the moment within a 2 s window; missing it voids and refunds the round. Volatility posts are held to 6–250% and to 25% of the last posted value per update, however long ago it was posted. Volatility sets the odds of new gates only. The same operator runs the devnet house bots, so in principle the keeper could skip a second to void a round its bots were losing; a void refunds every stake in full, so it can cancel a round but never take a stake. Separate keeper and bot operators, or a permissionless recorder, would close this on mainnet.
 - **Admin key** (`BYVwi3sz…`, one key on devnet): `update_settings` can pause new gates (rounds in play still settle and claims still work), replace the keeper, change stake limits and set the rake up to 10%. A rake change applies to rounds split after it, including rounds already in play. On devnet the admin key is also the test token's mint authority and co-signs faucet joins.
 - **Fast play:** the session key lives in the browser for 12 hours. The program lets it act only for its own wallet, and it can spend stakes only through the SPL approval the wallet signed (`web/src/main.ts:213`).
+- **Price freshness:** a gate is priced from the rollup oracle, which the program accepts up to 10 s old. A player with a faster SOL feed could spot a move before the oracle shows it. Mainnet would tighten this limit and lock rounds a little earlier.
 - **Guest wallets** (devnet only) are keypairs stored in the browser's localStorage. Clearing site data loses the test tokens.
 - **House bots** (devnet only) are 4 keeper-run wallets placing gates through the same program and rules.
 - **Join Blink** (devnet only): the faucet signs before the player does, so Blink joins share one budget of 20 an hour instead of the per-network limit (Blink clients call through a proxy). A signed join that is never sent costs nothing; spamming the endpoint can only use up that hour's Blink budget.
@@ -129,10 +130,11 @@ Each arena runs one keeper. To run your own: build and deploy the program (`npm 
 
 ## Built at the event
 
-- First commit: 2026-12-02 03:07 UTC, after the event start (2026-12-01 13:30 UTC). Every file in this repo was written during the hackathon.
+- First commit: 2026-12-02 03:07 UTC, after the event start (2026-12-01 13:30 UTC). Every commit is from the hackathon; what came over from the earlier prototype is listed below.
 - **Before the event:** the game was prototyped in October–November 2026 (`../swarm-program`, never published; a playable copy ran on devnet). It already had the same core: gates, the chance formula, the pari-mutuel split, queens, streaks, honey rush, a round ring on a MagicBlock rollup, rollup token custody, cranker-recorded prices with void-and-refund, a co-signed devnet join and house bots.
 - **This repo** was written during the event, with the prototype open as the reference, so parts are close to it. Carried over nearly as-is: the house-bot gate heuristic (`keeper/src/bots.ts:99-109`), several `swarm-math` constants and comments, and `Cargo.lock` (which itself came from MagicBlock's `binary-prediction` template). [DESIGN.md](DESIGN.md#new-in-this-build-compared-with-the-pre-hackathon-prototype) lists what is new.
 - **Open source used:** MagicBlock's `binary-prediction` example (MIT) is the basis of the custody helpers (`programs/swarm/src/custody.rs`, credited in the file); MagicBlock's Rust `test-utils` and the oracle and session-keys program builds are vendored for tests (`tests-magicsvm/vendor/README.md`). Libraries: Anchor, the MagicBlock ephemeral-rollups SDK and session keys, `@solana/web3.js`, `@solana/spl-token`, Wallet Standard.
+- **AI usage:** built with Claude Code as the coding agent. The game design, rules and limits (for example the 50% gate cap and two gates per round) were the builder's calls; the agent wrote and tested the code, ran the devnet deploys and wrote these docs. Every claim above is checked against the code and the chain by `tools/check-live.ts` and the program tests.
 
 ## Team
 
