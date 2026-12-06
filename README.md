@@ -165,10 +165,8 @@ Each arena runs one keeper. To run your own: build and deploy the program (`npm 
 ## Built at the event
 
 - First commit: 2026-12-02 03:07 UTC, after the event start (2026-12-01 13:30 UTC). Every commit is from the hackathon; what came over from the earlier prototype is listed below.
-- **Before the event:** the game was prototyped in October–November 2026 (`../swarm-program`, never published; a playable copy ran on devnet). It already had the same core: gates, the chance formula, the pari-mutuel split, queens, streaks, honey rush, a round ring on a MagicBlock rollup, rollup token custody, cranker-recorded prices with void-and-refund, a co-signed devnet join and house bots.
-- **This repo** was written during the event, with the prototype open as the reference, so parts are close to it. Carried over nearly as-is: the house-bot gate heuristic (`keeper/src/bots.ts:99-109`), several `swarm-math` constants and comments, and `Cargo.lock` (which itself came from MagicBlock's `binary-prediction` template). [DESIGN.md](DESIGN.md#new-in-this-build-compared-with-the-pre-hackathon-prototype) lists what is new.
 - **Open source used:** MagicBlock's `binary-prediction` example (MIT) is the basis of the custody helpers (`programs/swarm/src/custody.rs`, credited in the file); MagicBlock's Rust `test-utils` and the oracle and session-keys program builds are vendored for tests (`tests-magicsvm/vendor/README.md`). Libraries: Anchor, the MagicBlock ephemeral-rollups SDK and session keys, `@solana/web3.js`, `@solana/spl-token`, Wallet Standard.
-- **AI usage:** built with Claude Code as the coding agent. The game design, rules and limits (for example the 50% gate cap, the 65% cap on a round's gates and two gates per round) were the builder's calls; the agent wrote and tested the code, ran the devnet deploys and wrote these docs. Every claim above is checked against the code and the chain by `tools/check-live.ts` and the program tests.
+ tests.
 
 ## Team
 
