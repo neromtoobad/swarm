@@ -12,19 +12,41 @@ let muted = (() => {
   }
 })();
 
-/** Browsers only start audio after a click or key, so the context is made on the first one. */
+/**
+ * Browsers only start audio inside a user gesture, and phones are strict about
+ * which: a finger landing (pointerdown, touchstart) doesn't count, lifting it
+ * (pointerup, touchend, click) does. So this runs on all of them, and keeps
+ * trying to resume until the context is running: iOS also suspends it again
+ * ("interrupted") after a call or a trip to another app.
+ */
 export function unlock() {
   if (ctx) {
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
     return;
   }
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
+  // iPhones mute web audio with the ring/silent switch unless the page asks
+  // for media playback, like a video does (Safari 16.4+)
+  const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  if (session) {
+    try {
+      session.type = "playback";
+    } catch {
+      /* older Safari: the silent switch still applies */
+    }
+  }
   ctx = new AC();
   master = ctx.createGain();
   master.gain.value = muted ? 0 : 0.5;
   const comp = ctx.createDynamicsCompressor();
   master.connect(comp).connect(ctx.destination);
+  // a one-sample silent buffer started inside the gesture finishes unlocking older iOS
+  const src = ctx.createBufferSource();
+  src.buffer = ctx.createBuffer(1, 1, 22_050);
+  src.connect(ctx.destination);
+  src.start(0);
+  if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
 }
 
 export const isMuted = () => muted;

@@ -595,9 +595,11 @@ async function main() {
     else if (e.kind === "lock") sfx.lock();
     else if (e.kind === "rush") sfx.rush();
   };
-  // sound starts on the first touch or key, as browsers require
-  addEventListener("pointerdown", unlock, { capture: true });
-  addEventListener("keydown", unlock, { capture: true });
+  // sound starts on the first touch or key, as browsers require; phones only
+  // count the end of a touch, so listen for every kind
+  for (const ev of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(ev, unlock, { capture: true, passive: true });
+  // coming back to the tab: iOS leaves the context suspended until the next touch
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && unlock());
   const muteBtn = $<HTMLButtonElement>("mute");
   const showMute = () => {
     muteBtn.classList.toggle("muted", isMuted());
