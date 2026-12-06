@@ -42,7 +42,7 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10%. The admin can replace the keeper, and the program upgrade key is separate (see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:638-644` | `rounds.rs:726` (`NotAdmin`) |
 | Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:165-176`, `programs/swarm/src/lib.rs:302-311` | `npm run test:math` |
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
-| Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:32-33` | Play as guest in the live app |
+| Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:33-37` | Play as guest in the live app |
 | Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/main.ts:40`, `web/src/sound.ts:153` | Play a round in the live app |
 | Share cards show only paid wins: each comes from a `Paid` event in a pay transaction the keeper sent and saw confirmed, and the card link carries its facts sealed with an HMAC, so nobody can make a card for a win that didn't happen | `keeper/src/wins.ts:52`, `:87`, `:113`; `keeper/src/crank.ts:146` | Change one character of a `/w/…` link: the page falls back to the plain SWARM card |
 | The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:210-235`, `:300-317` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) |
@@ -63,13 +63,36 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 
 ## Not built yet
 
-- **Mainnet.** The program, keeper and app are network-aware (`SWARM_NETWORK=mainnet` refuses bots and the faucet, and `npm run arena` needs `SWARM_CONFIRM_MAINNET=yes`), but no mainnet arena exists. It needs SOL for rent and a USDC jackpot seed.
+- **Mainnet.** The program, keeper and app are network-aware (`SWARM_NETWORK=mainnet` refuses bots and the faucet, and `npm run arena` needs `SWARM_CONFIRM_MAINNET=yes`), but no mainnet arena exists. What's left is in [Path to mainnet](#path-to-mainnet).
 - **Multisig admin and upgrade key.** Both are single keys on devnet.
 - **Browser-extension wallets, tested end to end.** Wallet-standard connect (Phantom, Solflare, Backpack) and the fast-play session flow are written; the session flow is tested in the program tests and by script, and the app is tested end to end with the guest wallet, not yet with an installed extension.
 - **Demo video.**
 - The keeper's recent-rounds list on `/stats` is kept in memory and restarts empty after a deploy; the totals come from the chain.
 - **Blinks unfurling inside X.** X shows a Blink inline only once Dialect's registry approves the domain; until then the share link previews as a card and the Blink opens on dial.to.
 - A win card's link to its pay transaction is kept in memory; after a redeploy the card still opens (its facts are in the link) and links to the player account instead.
+
+## Path to mainnet
+
+None of this is built yet. SWARM stays on devnet for judging: a mainnet arena with no house bots would be empty, and the steps below come first.
+
+**Already in the code**
+- A network switch. `SWARM_NETWORK=mainnet` points the keeper at mainnet (`keeper/src/chain.ts:52`), never starts house bots (`keeper/src/main.ts:76`, `keeper/src/bots.ts:56`), and has players pay their own join fees with real USDC (`keeper/src/join.ts:4`, `:13`).
+- Creating a mainnet arena needs `SWARM_CONFIRM_MAINNET=yes` and the real USDC mint (`scripts/arena.ts:43`, `:53`).
+- On-chain limits that don't depend on trust: a player's gates in one round add up to at most a 50% chance (`programs/swarm/src/lib.rs:526`), the rake can't go above 10% (`programs/swarm/src/lib.rs:48`, `:640`), and a missed second voids and refunds the round in full.
+
+**Left before real money, in order**
+1. **Keeper apart from any player.** On devnet one operator runs the keeper and the house bots, so it could skip a second to void a round its bots were losing (a void refunds every stake; it can't take one). Mainnet runs no house bots, and the keeper key goes to an operator that doesn't play. The lasting fix is a permissionless recorder: anyone may write the oracle price each second.
+2. **Multisig keys.** The upgrade and admin keys move to a multisig, or the program is frozen after the audit.
+3. **Fresher prices.** Gates are priced from an oracle accepted up to 10 s old (`programs/swarm/src/custody.rs:20`). Mainnet cuts that to 1–2 s and locks rounds a little earlier, so a faster price feed can't pick off the pot.
+4. **An external audit** of `programs/swarm` and `crates/swarm-math`.
+5. **MagicBlock mainnet terms**: rollup fees for the once-a-second `record` crank, and access to the SOL price feed on a mainnet rollup.
+6. **Where it may be offered.** A real-money price game needs a legal review per country, with geo-blocking where it isn't allowed.
+7. **Extension wallets end to end** (Phantom, Solflare, Backpack), including the fast-play session flow.
+
+**Rough launch cost**
+- Program rent: the 465 KB program needs about 3.2 SOL at its current size, or about 6.5 SOL with room to double. The rent comes back if the program is closed.
+- A USDC jackpot seed, sized by the operator.
+- Rollup fees for the keeper's per-second crank, per item 5.
 
 ## Judging criteria
 
