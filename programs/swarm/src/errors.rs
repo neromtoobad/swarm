@@ -68,4 +68,6 @@ pub enum SwarmError {
     NoFees,
     #[msg("Arithmetic overflow")]
     Overflow,
+    #[msg("Your gates in one round can add up to at most a 50% chance")]
+    HandTooSafe,
 }

@@ -735,7 +735,7 @@ fn a_round_from_gates_to_claims() {
     w.er(&[&admin], vec![resume], "resume");
 
     // A: a wide gate the price threads and a high one it misses
-    let a1 = w.place(&pa, &pa, None, round_id, 10, P - s10 / 2, P + s10 / 2, 2_000_000);
+    let a1 = w.place(&pa, &pa, None, round_id, 10, P - 2 * s10 / 5, P + 2 * s10 / 5, 2_000_000);
     let a2 = w.place(&pa, &pa, None, round_id, 12, P + s12, P + 3 * s12, 1_000_000);
     w.er(&[&a], vec![a1, a2], "A places");
     // two gates per round: a third is refused
@@ -750,6 +750,10 @@ fn a_round_from_gates_to_claims() {
     // D: places, then pulls out for 90% back
     let d1 = w.place(&pd, &pd, None, round_id, 8, P - s10 / 2, P + s10 / 2, 1_000_000);
     w.er(&[&d], vec![d1], "D places");
+    // a second gate on the other side of the price at the same second would
+    // make a near-sure pair: the hand's chances add up past 50%
+    let d2 = w.place(&pd, &pd, None, round_id, 8, P + s10 / 2, P + 3 * s10 / 2, 1_000_000);
+    w.er_fails(&[&d], vec![d2], "HandTooSafe");
     let d_out = w.pull(&pd, round_id, 0);
     w.er(&[&d], vec![d_out], "D pulls out");
     assert_eq!(w.tokens(&pd), DEPOSIT - 100_000);
