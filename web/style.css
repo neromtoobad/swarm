@@ -195,6 +195,24 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
 .sheet-body .close:hover { background: var(--bg); color: var(--ink); }
 .sheet-body .powered { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding-top: 12px; border-top: 1px solid var(--hair); }
 
+/* ---- X on the leaderboard ---- */
+.btn.lb { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.btn.lb svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+#who { display: inline-flex; align-items: center; gap: 6px; }
+.who-av { width: 20px; height: 20px; border-radius: 50%; margin: -2px 0 -2px -4px; flex: none; }
+.who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.xlogo { width: 14px; height: 14px; fill: currentColor; flex: none; }
+.btn.x { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.sheet-body .xcard { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.sheet-body .xcard.off { flex-direction: column; align-items: stretch; gap: 8px; }
+.sheet-body .xcard img { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.sheet-body .xcard div { flex: 1; min-width: 0; display: grid; }
+.sheet-body .xcard b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-body .xcard span { font-size: 13px; color: var(--muted); }
+.sheet-body .xcard a, .sheet-body .note a { color: var(--accent-ink); }
+@media (max-width: 1280px) { .btn.lb { padding: 7px 9px; } .btn.lb span, .play nav .link { display: none; } }
+@media (max-width: 1040px) { .play .built { display: none; } #how { padding: 8px 10px; } }
+
 /* ---- phones ---- */
 @media (max-width: 760px) {
   header { gap: 8px; padding: 10px 12px; }
@@ -206,7 +224,12 @@ dialog::backdrop { background: rgba(20, 18, 26, 0.32); }
   nav { margin-left: auto; }
   .btn { padding: 7px 11px; font-size: 13px; }
   .who-kind, .price { display: none; }
-  #who { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #who { max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-content: flex-start; }
+  .btn.lb { padding: 7px 8px; }
+  .btn.lb span { display: none; }
+  /* linked to X: the picture alone says who you are */
+  .who-av + .who-name { display: none; }
+  .who-av { margin: -2px -3px; }
   .price .coin { display: none; }
   nav { min-width: 0; }
   .wrap { flex-direction: column; padding: 8px 8px 10px; gap: 8px; }

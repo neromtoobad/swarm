@@ -23,6 +23,8 @@ export type Config = {
   roundSecs: number;
   lockSecs: number;
   faucet: boolean;
+  /** Sign in with X is set up on this keeper. */
+  x?: boolean;
   rules: { tooSafeBps: number; queenMaxBps: number; reachBps: number; gatesPerPlayer: number; pullOutRefundBps: number; rushEvery: number };
 };
 export type Gate = { tick: number; lo: number; hi: number; stake: number; chanceBps: number; weight: number; threaded: boolean; user?: string; bot?: boolean };
@@ -93,7 +95,15 @@ export const api = {
   wins: (me: PublicKey) => get<{ wins: ShareWin[] }>(`/api/wins?player=${me.toBase58()}`),
   startJoin: (user: PublicKey) => post<{ joined?: boolean; tx?: string }>("/api/join", { user: user.toBase58() }),
   finishJoin: (user: PublicKey, signed: string) => post<{ joined: boolean; signature: string }>("/api/join", { user: user.toBase58(), signed }),
+  xProfile: (user: PublicKey) => get<{ profile: XProfile | null }>(`/api/x/profile?user=${user.toBase58()}`),
+  xStart: (user: PublicKey, ts: number, sig: string) => post<{ url: string }>("/api/x/start", { user: user.toBase58(), ts, sig }),
+  xUnlink: (user: PublicKey, ts: number, sig: string) => post<{ unlinked: boolean }>("/api/x/unlink", { user: user.toBase58(), ts, sig }),
 };
+
+/** The X account a wallet linked (keeper/src/social.ts). The messages must match the keeper's word for word. */
+export type XProfile = { user: string; xId: string; username: string; name: string; avatar: string; linkedAt: number };
+export const linkMessage = (user: string, ts: number) => `SWARM: show my X account on the leaderboard for ${user} at ${ts}`;
+export const unlinkMessage = (user: string, ts: number) => `SWARM: remove my X account from ${user} at ${ts}`;
 
 /** A paid win with its sealed card id (keeper/src/wins.ts). */
 export type ShareWin = { id: string; roundId: number; amount: number; chanceBps: number; tick: number; stake: number; price: number; threaded: number };

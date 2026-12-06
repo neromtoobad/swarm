@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SWARM leaderboard</title>
+<meta name="description" content="Every SWARM player ranked by profit, read from their on-chain record on Solana. Connect X to put your name on it." />
+<meta property="og:title" content="SWARM leaderboard" />
+<meta property="og:description" content="Players ranked by profit in 20-second SOL price rounds, read from the chain." />
+<meta property="og:image" content="/card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="/logo.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Unbounded:wght@800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+<style>
+  .page { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .page h1 { font: 800 34px/1.05 Unbounded, sans-serif; letter-spacing: -0.5px; margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0; max-width: 600px; }
+  .count { font: 400 13px "Geist Mono", monospace; color: var(--muted); margin-top: 8px; }
+  .count b { color: var(--ink); font-weight: 500; }
+  .btn.x { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+  .btn.x[hidden] { display: none; }
+  th.pl, td.pl { width: 100%; }
+  .xlogo { width: 14px; height: 14px; fill: currentColor; }
+
+  .sort { display: inline-flex; gap: 2px; padding: 3px; background: var(--hair); border-radius: 10px; margin-bottom: 14px; }
+  .sort button { border: 0; background: none; font: 500 13px Geist, sans-serif; color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .sort button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(20, 18, 26, 0.08); }
+
+  .podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 12px; align-items: end; margin-bottom: 16px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 16px 16px; text-align: center; position: relative; display: grid; justify-items: center; gap: 6px; }
+  .step.p1 { padding-top: 26px; border-color: #e8c25a; background: linear-gradient(#fffaf0, var(--card) 60%); }
+  .step .place { position: absolute; top: 10px; left: 12px; font: 800 13px Unbounded, sans-serif; color: var(--muted); }
+  .step.p1 .place { color: #b8860b; }
+  .step .av { width: 64px; height: 64px; }
+  .step.p1 .av { width: 84px; height: 84px; }
+  .step .nm { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step .val { font: 500 24px "Geist Mono", monospace; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+  .step.p1 .val { font-size: 30px; }
+  .step .meta { font-size: 12px; color: var(--muted); }
+  .step.mine { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+  .av { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; display: block; background: var(--hair); }
+  svg.av { border-radius: 0; background: none; }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .who a { color: inherit; text-decoration: none; min-width: 0; display: grid; }
+  .who a:hover b { text-decoration: underline; }
+  .who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rk { font: 500 11px Geist, sans-serif; border-radius: 6px; padding: 1px 6px; background: var(--accent-soft); color: var(--accent-ink); white-space: nowrap; }
+  .me { font: 600 11px Geist, sans-serif; border-radius: 6px; padding: 1px 6px; background: var(--ink); color: #fff; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+  td.n, th.n { text-align: right; font-family: "Geist Mono", monospace; white-space: nowrap; }
+  td.pos { width: 36px; color: var(--muted); font: 500 13px "Geist Mono", monospace; }
+  tr.mine td { background: var(--accent-soft); }
+  tr.gap td { text-align: center; color: var(--muted); padding: 4px; }
+  .up { color: #0f8a4f; }
+  .down { color: var(--lose); }
+  .empty { padding: 36px 12px; text-align: center; color: var(--muted); }
+  .note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+  @media (max-width: 760px) {
+    .page h1 { font-size: 26px; }
+    .podium { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .step { padding: 22px 6px 10px; border-radius: 12px; }
+    .step .av { width: 44px; height: 44px; }
+    .step.p1 .av { width: 56px; height: 56px; }
+    .step .val, .step.p1 .val { font-size: 16px; }
+    .step .meta { display: none; }
+    .step .nm { font-size: 13px; }
+    .hide-sm, td .rk { display: none; }
+    td, th { padding: 8px 6px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/" aria-label="SWARM home"><img src="/logo.svg" width="30" height="30" alt="" />SWARM</a>
+  <span class="sep"></span>
+  <span class="net" id="net"><i></i>devnet</span>
+  <nav><a href="/stats" class="link">Stats</a><a class="btn" href="/">Play</a></nav>
+</header>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>Leaderboard</h1>
+      <p class="lede">Every player ranked by what they've made: what the program paid them minus what they staked, read from each player's record on chain. Devnet test USDC. House bots don't rank.</p>
+      <div class="count" id="count"></div>
+    </div>
+    <a class="btn x" id="connect" href="/?connectX" hidden><svg class="xlogo" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>Put your X name on it</a>
+  </div>
+  <div class="sort" role="tablist" aria-label="Rank by">
+    <button type="button" data-sort="profit" class="on">Profit</button>
+    <button type="button" data-sort="won">Won</button>
+    <button type="button" data-sort="threaded">Threaded</button>
+    <button type="button" data-sort="bestStreak">Best streak</button>
+  </div>
+  <div class="podium" id="podium"></div>
+  <section class="card">
+    <table>
+      <thead><tr><th>#</th><th class="pl">Player</th><th class="n" id="hMain">Profit</th><th class="n hide-sm">Won</th><th class="n hide-sm">Threaded</th><th class="n hide-sm">Streak</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </section>
+  <p class="note" id="note"></p>
+</div>
+<script type="module" src="/js/leaderboard.js"></script>
+</body>
+</html>

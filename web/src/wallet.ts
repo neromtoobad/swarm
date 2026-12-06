@@ -4,6 +4,7 @@
 // a popup for each one.
 import { getWallets } from "@wallet-standard/app";
 import type { Wallet, WalletAccount } from "@wallet-standard/base";
+import { ed25519 } from "@noble/curves/ed25519";
 import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { keypairFrom } from "./net.js";
 
@@ -14,6 +15,8 @@ export type Player = {
   pubkey: PublicKey;
   /** Signs with the player's own key (the wallet asks the player). */
   sign(tx: Transaction): Promise<Transaction>;
+  /** Signs a plain-text message (used to prove the wallet when linking X). */
+  signMessage(message: Uint8Array): Promise<Uint8Array>;
   disconnect(): void;
 };
 
@@ -60,11 +63,13 @@ export function guest(): Player {
       tx.partialSign(key);
       return tx;
     },
+    signMessage: async (m) => ed25519.sign(m, key.secretKey.slice(0, 32)),
     disconnect: () => store.del(LAST_WALLET),
   };
 }
 
 const SIGN = "solana:signTransaction";
+const SIGN_MESSAGE = "solana:signMessage";
 const CONNECT = "standard:connect";
 const DISCONNECT = "standard:disconnect";
 
@@ -89,6 +94,7 @@ type ConnectFeature = { connect(input?: { silent?: boolean }): Promise<{ account
 type SignFeature = {
   signTransaction(...inputs: { account: WalletAccount; transaction: Uint8Array; chain?: string }[]): Promise<{ signedTransaction: Uint8Array }[]>;
 };
+type SignMessageFeature = { signMessage(...inputs: { account: WalletAccount; message: Uint8Array }[]): Promise<{ signature: Uint8Array }[]> };
 type DisconnectFeature = { disconnect(): Promise<void> };
 
 export async function connectWallet(w: Wallet, network: "devnet" | "mainnet", silent = false): Promise<Player> {
@@ -107,6 +113,12 @@ export async function connectWallet(w: Wallet, network: "devnet" | "mainnet", si
       const [out] = await (w.features[SIGN] as SignFeature).signTransaction({ account, transaction: bytes, chain });
       return Transaction.from(out.signedTransaction);
     },
+    signMessage: async (message) => {
+      const f = w.features[SIGN_MESSAGE] as SignMessageFeature | undefined;
+      if (!f) throw new Error(`${w.name} can't sign messages, so it can't link X. Try another wallet or the guest wallet`);
+      const [out] = await f.signMessage({ account, message });
+      return out.signature;
+    },
     disconnect: () => {
       store.del(LAST_WALLET);
       const d = w.features[DISCONNECT] as DisconnectFeature | undefined;
@@ -117,6 +129,8 @@ export async function connectWallet(w: Wallet, network: "devnet" | "mainnet", si
 
 export const lastWallet = () => store.get(LAST_WALLET);
 export const rememberGuest = () => store.set(LAST_WALLET, "guest");
+/** The address playing in this browser, so the leaderboard page can mark "you". */
+export const rememberMe = (user: PublicKey | null) => (user ? store.set("swarm.me", user.toBase58()) : store.del("swarm.me"));
 
 // ---- session keys ---------------------------------------------------------------
 

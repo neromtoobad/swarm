@@ -2,22 +2,26 @@
 import "./shim.js";
 import { Keypair, LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
 import { Board, type Draft } from "./board.js";
+import { rankOf } from "./ranks.js";
 import { isMuted, setMuted, sfx, unlock } from "./sound.js";
-import { api, Chain, type Balance, type Config, type ShareWin, type State } from "./net.js";
+import { api, Chain, linkMessage, unlinkMessage, type Balance, type Config, type ShareWin, type State, type XProfile } from "./net.js";
 import {
-  connectWallet, dropSession, guest, lastWallet, loadSession, onWalletsChange, rememberGuest, saveSession, walletsAvailable,
+  connectWallet, dropSession, guest, lastWallet, loadSession, onWalletsChange, rememberGuest, rememberMe, saveSession, walletsAvailable,
   type Player, type Session,
 } from "./wallet.js";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const usd = (n: number) => `$${(n / 1e6).toFixed(2)}`;
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const X_LOGO = '<svg class="xlogo" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>';
 
 let cfg: Config;
 let chain: Chain;
 let board: Board;
 let player: Player | null = null;
 let session: Session | null = null;
+let xProfile: XProfile | null = null; // the X account this wallet linked, if any
 let joined = false;
 let stake = 1_000_000;
 let state: State | null = null;
@@ -29,22 +33,6 @@ let restored = false; // a returning player is reconnected before the welcome ca
 let feedTop = -1;
 let lastStreak = -1;
 let lastRank = -1;
-
-// ---- ranks: read from the player's record on chain, nothing kept in the browser ----
-
-const RANKS: [number, string][] = [
-  [0, "Larva"], [100, "Worker"], [300, "Forager"], [600, "Scout"], [1000, "Guard"],
-  [1600, "Builder"], [2500, "Drone"], [4000, "Royal"], [6000, "Swarm Lord"],
-];
-type PlayerRecord = { gates: number; threaded: number; bestStreak: number };
-function rankOf(r: PlayerRecord) {
-  const xp = r.gates * 10 + r.threaded * 40 + r.bestStreak * 30;
-  let i = 0;
-  while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0]) i++;
-  const lo = RANKS[i][0];
-  const next = RANKS[i + 1];
-  return { i, name: RANKS[i][1], xp, lo, hi: next?.[0] ?? lo, next: next?.[1] ?? "" };
-}
 
 // ---- money that counts up instead of jumping ----
 
@@ -137,7 +125,8 @@ function showShare(w: ShareWin) {
     `<h2>+${usd(w.amount)} on a ${chance(w.chanceBps)} gate</h2>
     <img class="share-card" src="/card/${w.id}.png" alt="Your win card" width="1200" height="630" />
     <div class="row"><a class="btn accent" href="${x}" target="_blank" rel="noopener">Post on X</a><button class="btn ghost" type="button" data-copy>Copy link</button>${"share" in navigator ? '<button class="btn ghost" type="button" data-native>Share…</button>' : ""}</div>
-    <p class="note">The link shows this card. Opened as a <a href="${blink}" target="_blank" rel="noopener">Blink</a>, it has a Join button: a friend joins SWARM with one wallet signature and gets 100 test USDC on the rollup (devnet).</p>`,
+    <p class="note">The link shows this card. Opened as a <a href="${blink}" target="_blank" rel="noopener">Blink</a>, it has a Join button: a friend joins SWARM with one wallet signature and gets 100 test USDC on the rollup (devnet).</p>
+    ${cfg.x && !xProfile ? `<p class="note"><a href="/?connectX">Connect X</a> to show this win under your name on the <a href="/leaderboard">leaderboard</a>.</p>` : ""}`,
     (root) => {
       root.querySelector<HTMLButtonElement>("[data-copy]")!.onclick = async (e) => {
         await navigator.clipboard.writeText(link).catch(() => undefined);
@@ -217,18 +206,22 @@ function showAccount() {
     <p class="mono">${p.pubkey.toBase58()}</p>
     <p>${fast}</p>
     ${joined && bal ? `<p class="note">On the rollup ${usd(bal.rollup)} · in your wallet ${usd(bal.wallet)}</p>` : ""}
+    ${xBlock()}
     <div class="list">
       ${!joined ? `<button class="btn" data-join type="button">Join${cfg.faucet ? " with 100 test USDC" : ""}</button>` : ""}
       ${joined && p.kind === "wallet" && !session ? `<button class="btn" data-fast type="button">Turn on fast play</button>` : ""}
       ${joined && session ? `<button class="btn quiet" data-slow type="button">Turn off fast play</button>` : ""}
       ${joined && bal && bal.delegated && bal.rollup > 0 ? `<button class="btn quiet" data-out-money type="button">Move ${usd(bal.rollup)} to your wallet</button>` : ""}
       ${joined && bal && bal.wallet > 0 ? `<button class="btn" data-in-money type="button">Move ${usd(bal.wallet)} onto the rollup</button>` : ""}
+      <a class="btn quiet" href="/leaderboard">Leaderboard</a>
       <a class="btn quiet" href="/stats">Stats and your record</a>
       <button class="btn quiet" data-out type="button">Disconnect</button>
     </div>
     ${p.kind === "guest" ? `<p class="note">This guest key is stored in this browser only. Clearing site data loses it, along with its test tokens.</p>` : ""}`,
     (root) => {
       root.querySelector("[data-join]")?.addEventListener("click", () => void join());
+      root.querySelector("[data-x]")?.addEventListener("click", (e) => void linkX(e.currentTarget as HTMLButtonElement));
+      root.querySelector("[data-xoff]")?.addEventListener("click", (e) => void unlinkX(e.currentTarget as HTMLButtonElement));
       root.querySelector("[data-fast]")?.addEventListener("click", () => void enableFastPlay());
       root.querySelector("[data-out-money]")?.addEventListener("click", () => void moveToWallet());
       root.querySelector("[data-in-money]")?.addEventListener("click", () => void moveToRollup());
@@ -240,6 +233,8 @@ function showAccount() {
       });
       root.querySelector("[data-out]")?.addEventListener("click", () => {
         p.disconnect();
+        rememberMe(null);
+        xProfile = null;
         player = null;
         session = null;
         joined = false;
@@ -256,6 +251,9 @@ function showAccount() {
 
 async function useplayer(p: Player) {
   player = p;
+  rememberMe(p.pubkey);
+  xProfile = null;
+  void loadX();
   board.me = p.pubkey.toBase58();
   session = p.kind === "wallet" ? loadSession(p.pubkey) : null;
   joined = !!(await chain.base.getAccountInfo(chain.player(p.pubkey)));
@@ -263,6 +261,74 @@ async function useplayer(p: Player) {
   render();
   if (!joined) await join();
   else closeSheet();
+}
+
+// ---- X: a name and a face on the leaderboard -------------------------------------
+
+function xBlock(): string {
+  if (!cfg.x) return "";
+  if (xProfile)
+    return `<div class="xcard">${xProfile.avatar ? `<img src="${esc(xProfile.avatar)}" alt="" />` : ""}<div><b>${esc(xProfile.name)}</b><span>@${esc(xProfile.username)} · on the <a href="/leaderboard">leaderboard</a></span></div><button class="btn quiet" type="button" data-xoff>Remove</button></div>`;
+  return `<div class="xcard off"><button class="btn x" type="button" data-x>${X_LOGO}Connect X</button><p class="note">Shows your X name and picture next to your record on the public <a href="/leaderboard">leaderboard</a>. Read-only: SWARM can't post or see anything else.</p></div>`;
+}
+
+async function loadX() {
+  const p = player;
+  if (!p || !cfg.x) return;
+  const r = await api.xProfile(p.pubkey).catch(() => null);
+  if (player !== p) return;
+  xProfile = r?.profile ?? null;
+  render();
+}
+
+/** The wallet signs that it wants its X shown, then X asks the player to approve. */
+async function linkX(btn: HTMLButtonElement) {
+  if (!player) return;
+  btn.disabled = true;
+  try {
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = await player.signMessage(new TextEncoder().encode(linkMessage(player.pubkey.toBase58(), ts)));
+    const { url } = await api.xStart(player.pubkey, ts, Buffer.from(sig).toString("base64"));
+    location.href = url;
+  } catch (e) {
+    toast(errText(e), "bad");
+    btn.disabled = false;
+  }
+}
+
+async function unlinkX(btn: HTMLButtonElement) {
+  if (!player) return;
+  btn.disabled = true;
+  try {
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = await player.signMessage(new TextEncoder().encode(unlinkMessage(player.pubkey.toBase58(), ts)));
+    await api.xUnlink(player.pubkey, ts, Buffer.from(sig).toString("base64"));
+    xProfile = null;
+    closeSheet();
+    render();
+    toast("X removed from the leaderboard", "quiet");
+  } catch (e) {
+    toast(errText(e), "bad");
+    btn.disabled = false;
+  }
+}
+
+/** Coming back from X (?x=linked|cancelled|error), or sent here to connect it (?connectX). */
+async function xReturn() {
+  const q = new URLSearchParams(location.search);
+  const x = q.get("x");
+  const ask = q.has("connectX");
+  if (!x && !ask) return;
+  const why = q.get("why");
+  for (const k of ["x", "why", "connectX"]) q.delete(k);
+  history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
+  if (x === "linked") {
+    await loadX();
+    toast(xProfile ? `You're on the leaderboard as @${xProfile.username}` : "X connected");
+    sfx.fanfare();
+  } else if (x === "cancelled") toast("X sign-in cancelled", "quiet");
+  else if (x === "error") toast(why || "X sign-in didn't work. Try again", "bad");
+  else if (ask) (player ? showAccount : showConnect)();
 }
 
 async function join() {
@@ -468,7 +534,11 @@ function showPhoenix(s: State) {
 
 function render() {
   const who = $("who");
-  who.innerHTML = player ? `${player.kind === "guest" ? '<span class="who-kind">Guest </span>' : ""}${short(player.pubkey.toBase58())}` : "Connect";
+  who.innerHTML = !player
+    ? "Connect"
+    : xProfile
+      ? `${xProfile.avatar ? `<img class="who-av" src="${esc(xProfile.avatar)}" alt="" />` : ""}<span class="who-name">@${esc(xProfile.username)}</span>`
+      : `${player.kind === "guest" ? '<span class="who-kind">Guest </span>' : ""}${short(player.pubkey.toBase58())}`;
   who.classList.toggle("ghost", !!player);
   const s = state;
   if (s) {
@@ -698,6 +768,7 @@ async function main() {
   await restore();
   restored = true;
   render();
+  await xReturn();
   void pollBalance();
 }
 
