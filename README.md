@@ -2,7 +2,7 @@
 
 You draw a **gate** ahead of the live SOL price: a price range at one second of the next 20-second round. If the price passes through your gate at that second, you split the round's pot with everyone else who threaded theirs. Tighter gates take bigger shares. Every price, gate and payout is on a MagicBlock ephemeral rollup on Solana.
 
-**Live (devnet):** https://playswarm.xyz/?intro=0 · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
+**Live (devnet):** https://playswarm.xyz/?intro=0 · **Leaderboard:** [/leaderboard](https://playswarm.xyz/leaderboard) · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
 
 **Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 16,000+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://playswarm.xyz/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
 
@@ -19,6 +19,8 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | After a win, press **Share this win** | Your card, drawn on the server from that round's `Paid` event: payout, the gate's chance, the recorded SOL price at that second. Its `/w/…` link previews as that card on X |
 | Open the [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) with a devnet wallet | A Solana Action with a **Join SWARM** button: one signature opens your player account and puts 100 test USDC on the rollup, then **Play now** |
 | Open [/stats](https://playswarm.xyz/stats) | Rounds, gates, staked, paid, fees and top winners read from the chain, with explorer links |
+| Open [/leaderboard](https://playswarm.xyz/leaderboard) | Every person who played, ranked by profit (won − staked from their on-chain record), with a top-3 podium and rank names. House bots are left out. Players who connected X show their name and picture |
+| In the game, press your account button → **Connect X** | Your wallet signs one line of text, X asks you to approve read-only access, and you come back as @you in the header and on the leaderboard |
 | Look at the header, next to the SOL price | **Phoenix $…**: Phoenix's SOL-PERP mark price, streamed live. Click it to trade SOL-PERP on Phoenix |
 | `curl https://playswarm.xyz/api/health` | `lastRecordAgeMs` under 2000: the keeper is recording a price every second; `phoenix.gapBps`: how far the oracle is from Phoenix's mark (`holding` turns true past 1%) |
 | `npx tsx tools/check-live.ts` | 14 PASS lines (program, delegation, oracle, vault solvency, keeper, one fresh tx per step of a round). Saved runs are in [evidence/](evidence) |
@@ -36,17 +38,19 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | The keeper cross-checks the oracle against Phoenix's SOL-PERP mark price (Phoenix's public `marketStatsV2` stream). If they stay more than 1% apart for two updates in a row, it stops recording live rounds, so they void and refund through the rule above. A quiet or stale Phoenix feed (over 5 s) never holds a round | `keeper/src/phoenix.ts:14-18`, `:68-78`, `:92`; `keeper/src/crank.ts:113-119`; `keeper/src/main.ts:73` | `npm run test:keeper`; `phoenix` in `/api/health` |
 | Scoring, payouts and refunds are permissionless cranks | `programs/swarm/src/lib.rs:379`, `:417`, `:903-911` (`Crank`: any signer) | Rollup txs from `tools/check-live.ts` |
 | Pulling a gate out before lock returns 90% | `programs/swarm/src/lib.rs:577-617`, `crates/swarm-math/src/lib.rs:91` | `rounds.rs:757-759` |
-| Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:498`, `:530-548`; `web/src/main.ts:304-326`; `web/src/net.ts:173-198`, `:201` | `rounds.rs:746`, `:812` |
-| Guest and fast-play players never press Collect: as soon as a round pays, the browser sends `claim` signed by the player's own guest key or session key (never the keeper) | `web/src/main.ts:418-442`, `:480-481` | Play as guest: a win shows "… collected to your balance" and Winnings stays at $0.00 |
-| Moving tokens between your wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers) | `web/src/net.ts:209-214`, `web/src/main.ts:329-363` | Account sheet in the live app |
+| Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:498`, `:530-548`; `web/src/main.ts:370-392`; `web/src/net.ts:173-198`, `:201` | `rounds.rs:746`, `:812` |
+| Guest and fast-play players never press Collect: as soon as a round pays, the browser sends `claim` signed by the player's own guest key or session key (never the keeper) | `web/src/main.ts:484-508`, `:550-551` | Play as guest: a win shows "… collected to your balance" and Winnings stays at $0.00 |
+| Moving tokens between your wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers) | `web/src/net.ts:209-214`, `web/src/main.ts:395-429` | Account sheet in the live app |
 | No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10%. The admin can replace the keeper, and the program upgrade key is separate (see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:638-644` | `rounds.rs:726` (`NotAdmin`) |
 | Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:165-176`, `programs/swarm/src/lib.rs:302-311` | `npm run test:math` |
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
-| Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:33-37` | Play as guest in the live app |
-| Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/main.ts:40`, `web/src/sound.ts:153` | Play a round in the live app |
+| Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:34-38` | Play as guest in the live app |
+| Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/ranks.ts:8`, `web/src/sound.ts:153` | Play a round in the live app |
 | Share cards show only paid wins: each comes from a `Paid` event in a pay transaction the keeper sent and saw confirmed, and the card link carries its facts sealed with an HMAC, so nobody can make a card for a win that didn't happen | `keeper/src/wins.ts:52`, `:87`, `:113`; `keeper/src/crank.ts:146` | Change one character of a `/w/…` link: the page falls back to the plain SWARM card |
-| The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:210-235`, `:300-317` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) |
+| The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:250-275`, `:346-357` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) |
 | House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:56`, `web/src/stats.ts:39`, `:42` | [/stats](https://playswarm.xyz/stats) |
+| The leaderboard's numbers are each player's on-chain record (gates, threaded, staked, won, best streak), ranked by won − staked; house bots are left out | `keeper/src/api.ts:187-210`, `:400`; `web/src/leaderboard.ts` | [/leaderboard](https://playswarm.xyz/leaderboard) |
+| Sign in with X needs two proofs: the wallet signs a timestamped message (checked as ed25519 on the server, 5-minute window), then X's OAuth 2.0 with PKCE and read-only scopes names the X account. SWARM keeps only the public profile and revokes X's token straight away. One X account shows on one wallet | `keeper/src/social.ts:87-106`, `:109-153`, `:132`, `:147`, `:169-180`; `web/src/wallet.ts:66`, `:116`; `web/src/main.ts:285-311` | `npm run test:keeper` (`social.test.ts`: forged and stale signatures refused, PKCE checked, state used once, token revoked) |
 
 ## What's real
 
@@ -69,6 +73,7 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 - **Demo video.**
 - The keeper's recent-rounds list on `/stats` is kept in memory and restarts empty after a deploy; the totals come from the chain.
 - **Blinks unfurling inside X.** X shows a Blink inline only once Dialect's registry approves the domain; until then the share link previews as a card and the Blink opens on dial.to.
+- **Sign in with X on the live site** waits on X developer app keys (`X_CLIENT_ID`, `X_CLIENT_SECRET`). Until they're set, the Connect X button stays hidden and the leaderboard shows every player as Guest plus their address.
 - A win card's link to its pay transaction is kept in memory; after a redeploy the card still opens (its facts are in the link) and links to the player account instead.
 
 ## Path to mainnet
@@ -138,11 +143,12 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 - **The vault is program-owned.** Tokens leave it only through `pull_out` (90% back to the player), `claim` (the player's own credit, to the player's own token account) and `withdraw_fees` (the fee counter only, to the admin).
 - **Keeper key** (`Ddw9JRSB…`): may call `record` and `post_vol` only. It can't choose the price (the program reads the oracle and rejects stale prices) and can only choose the moment within a 2 s window; missing it voids and refunds the round. Volatility posts are held to 6–250% and to 25% of the last posted value per update, however long ago it was posted. Volatility sets the odds of new gates only. The same operator runs the devnet house bots, so in principle the keeper could skip a second to void a round its bots were losing; a void refunds every stake in full, so it can cancel a round but never take a stake. Separate keeper and bot operators, or a permissionless recorder, would close this on mainnet.
 - **Admin key** (`BYVwi3sz…`, one key on devnet): `update_settings` can pause new gates (rounds in play still settle and claims still work), replace the keeper, change stake limits and set the rake up to 10%. A rake change applies to rounds split after it, including rounds already in play. On devnet the admin key is also the test token's mint authority and co-signs faucet joins.
-- **Fast play:** the session key lives in the browser for 12 hours. The program lets it act only for its own wallet, and it can spend stakes only through the SPL approval the wallet signed (`web/src/main.ts:213`).
+- **Fast play:** the session key lives in the browser for 12 hours. The program lets it act only for its own wallet, and it can spend stakes only through the SPL approval the wallet signed (`web/src/main.ts:370-392`).
 - **Phoenix price check:** Phoenix's mark only ever stops the keeper from recording; it never sets a price or a payout. Since the keeper could already skip a second, the check adds no power it didn't have; it makes one reason to skip automatic and logged (`/stats` marks those rounds "void · prices disagreed").
 - **Price freshness:** a gate is priced from the rollup oracle, which the program accepts up to 10 s old. A player with a faster SOL feed could spot a move before the oracle shows it. Mainnet would tighten this limit and lock rounds a little earlier.
 - **Guest wallets** (devnet only) are keypairs stored in the browser's localStorage. Clearing site data loses the test tokens.
 - **House bots** (devnet only) are 4 keeper-run wallets placing gates through the same program and rules.
+- **X names on the leaderboard** are kept by the keeper in a JSON file (`SWARM_DATA_DIR`), not on chain. They are display only: every number next to a name is read from the chain, and a link needs both the wallet's signature and the X account's approval. The keeper operator could still edit that file, so a name is a claim by the player, checked once at link time.
 - **Join Blink** (devnet only): the faucet signs before the player does, so Blink joins share one budget of 20 an hour instead of the per-network limit (Blink clients call through a proxy). A signed join that is never sent costs nothing; spamming the endpoint can only use up that hour's Blink budget.
 
 ## Run it
@@ -151,7 +157,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 npm install
 npx tsx tools/check-live.ts                    # check the live deployment, read only
 npm run test:math && npm run test:program      # maths tests + full rounds in MagicSVM
-npm run test:keeper                            # the Phoenix price check
+npm run test:keeper                            # the Phoenix price check and Sign in with X
 npm run keeper                                 # web app + keeper on :8787 (needs the arena's keeper key)
 ```
 
