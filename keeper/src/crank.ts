@@ -1,6 +1,9 @@
 // The keeper's round work on the rollup: open the next rounds, record the
 // price every second of a live round, then score, pay or refund it.
 //
+// While Phoenix's SOL price and the oracle disagree (`guard`, see phoenix.ts)
+// the keeper records nothing in live rounds, so they void and refund.
+//
 // Only `record` and `post_vol` need the keeper's key. Opening, voiding a missed
 // second, scoring, paying and refunding are open to anyone, so a second keeper
 // (or a player) can finish rounds if this one stops.
@@ -26,6 +29,8 @@ export type RoundSummary = {
   queensPool: number;
   closing: number;
   void: boolean;
+  /** Why a void round was voided. */
+  reason?: "missed second" | "price check";
   at: string;
 };
 
@@ -36,6 +41,10 @@ export class Crank {
   errors = 0;
   /** Called with each confirmed pay transaction and the players it paid (read just before). */
   onPaid: ((sig: string, r: Round, players: Snapshot["players"]) => Promise<void>) | null = null;
+  /** True while the price check says not to record (Phoenix and the oracle disagree). */
+  guard: (() => boolean) | null = null;
+  /** Live rounds the keeper stopped recording because of the price check. Once held, a round stays held and voids. */
+  readonly held = new Set<number>();
 
   constructor(
     private er: Connection,
@@ -89,6 +98,7 @@ export class Crank {
       (k) => !isRecorded(r, k) && now > start + k + RECORD_GRACE_SECS + 1,
     );
     if (missed) {
+      const why = this.held.has(r.roundId) ? "the price check held it" : `second ${missed} missed`;
       // record would void it too, but void_missed works without the keeper's key
       this.once(`void ${r.roundId}`, () =>
         this.tx(
@@ -96,8 +106,15 @@ export class Crank {
             .voidMissed(new BN(r.roundId))
             .accountsPartial({ signer: this.keeper.publicKey, arena: this.arena, ledger: this.ledger, round: r.key })
             .instruction(),
-        ).then(() => this.log(`round ${r.roundId} void: second ${missed} missed`)),
+        ).then(() => this.log(`round ${r.roundId} void: ${why}`)),
       );
+      return;
+    }
+    if (this.held.has(r.roundId)) return;
+    if (this.guard?.()) {
+      this.held.add(r.roundId);
+      for (const id of this.held) if (id < r.roundId - 20) this.held.delete(id);
+      this.log(`round ${r.roundId}: Phoenix and the oracle disagree; not recording, so it voids and refunds`);
       return;
     }
     this.once(`record ${r.roundId}`, () =>
@@ -145,6 +162,7 @@ export class Crank {
       queensPool: r.queensPool,
       closing: r.prices[this.roundSecs] ?? 0,
       void: isVoid,
+      ...(isVoid ? { reason: this.held.has(r.roundId) ? ("price check" as const) : ("missed second" as const) } : {}),
       at: new Date().toISOString(),
     });
     this.history.length = Math.min(this.history.length, 200);

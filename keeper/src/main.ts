@@ -14,6 +14,7 @@ import { serve } from "./api.js";
 import { Bots } from "./bots.js";
 import { clients, loadArenaFile, loadKey, NETWORK, PROGRAM_ID, sleep } from "./chain.js";
 import { Crank } from "./crank.js";
+import { Phoenix } from "./phoenix.js";
 import { Snapshot } from "./snapshot.js";
 import { Vol } from "./vol.js";
 import { Wins } from "./wins.js";
@@ -66,6 +67,10 @@ async function main() {
   const crank = new Crank(er, erProgram, keeper, arena, ledger, feed, roundSecs, lockSecs, snap, log);
   const wins = new Wins(keeper.secretKey, er, erProgram as unknown as anchor.Program, log);
   crank.onPaid = (sig, r, players) => wins.fromPay(sig, r, players);
+  // Phoenix's SOL-PERP mark as a second opinion on the oracle price
+  const phoenix = new Phoenix(() => snap.price, log);
+  phoenix.start();
+  crank.guard = () => phoenix.disagrees();
   const vol = new Vol(er, erProgram, keeper, arena, ledger, snap);
 
   const botCount = NETWORK === "devnet" && !webOnly ? Number(process.env.SWARM_BOTS || 4) : 0;
@@ -86,6 +91,7 @@ async function main() {
     crank,
     wins,
     vol,
+    phoenix,
     botKeys: () => bots?.keys() ?? new Set(),
     roundSecs,
     lockSecs,

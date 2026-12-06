@@ -11,6 +11,7 @@ import { ata, NETWORK, playerPda, ROOT, type ArenaFile } from "./chain.js";
 import { DELEGATION_PROGRAM_ID, ephemeralAta } from "./custody.js";
 import { genericCard, pct, png, short, usd, winCard } from "./card.js";
 import type { Crank } from "./crank.js";
+import type { Phoenix } from "./phoenix.js";
 import { checkReturnedJoin, DEVNET_FAUCET_LAMPORTS, DEVNET_FAUCET_TOKENS, joinTx } from "./join.js";
 import * as pricing from "./pricing.js";
 import type { Snapshot } from "./snapshot.js";
@@ -54,6 +55,7 @@ export type ApiDeps = {
   crank: Crank;
   wins: Wins;
   vol: Vol;
+  phoenix: Phoenix;
   botKeys: () => Set<string>;
   roundSecs: number;
   lockSecs: number;
@@ -115,6 +117,8 @@ export function serve(port: number, d: ApiDeps): http.Server {
           winnersPool: r.winnersPool,
           queensPool: r.queensPool,
           rush: pricing.isRush(r.roundId),
+          // the keeper stopped recording it because Phoenix and the oracle disagree
+          held: d.crank.held.has(r.roundId),
           prices: r.prices.slice(0, d.roundSecs + 1).map((p, k) => (k > 0 && r.recorded & (1 << k) ? p : null)),
           crowd,
         };
@@ -124,6 +128,7 @@ export function serve(port: number, d: ApiDeps): http.Server {
     return {
       now: s.now(),
       price: s.price,
+      phoenix: d.phoenix.view(),
       volBps: s.ledger?.volBps ?? 0,
       jackpot: s.ledger?.jackpot ?? 0,
       paused: s.ledger?.settings.paused ?? false,
@@ -177,6 +182,7 @@ export function serve(port: number, d: ApiDeps): http.Server {
     snapshotAgeMs: Date.now() - d.snap.at,
     lastRecordAgeMs: d.crank.lastRecordAt ? Date.now() - d.crank.lastRecordAt : null,
     volBps: d.vol.lastPosted,
+    phoenix: d.phoenix.view(),
     crankErrors: d.crank.errors,
     keeperSol: (await d.base.getBalance(d.keeper.publicKey)) / 1e9,
   });

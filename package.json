@@ -11,6 +11,7 @@
     "keeper": "npm run web:build && tsx keeper/src/main.ts",
     "start": "npm run keeper",
     "typecheck": "tsc --noEmit -p .",
+    "test:keeper": "node --import tsx --test keeper/test/*.test.ts",
     "preview": "npm run web:build && SWARM_WEB_ONLY=1 tsx keeper/src/main.ts"
   },
   "dependencies": {
