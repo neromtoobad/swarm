@@ -14,6 +14,7 @@ SWARM is a 20-second prediction game on the SOL price. You draw a gate ahead of 
 - **Streak.** Each round in a row with a threaded gate adds 10% to the weight of your next gates, up to 5 rounds.
 - **Pulling out.** Before lock you can pull a gate out and get 90% of its stake back.
 - **Fair timing.** Only the keeper records prices, and it must record each second within 2 seconds. A missed second voids the whole round and every stake is refunded in full, so nobody can choose the moment a price is taken.
+- **Price cross-check.** The keeper streams Phoenix's SOL-PERP mark price. If it and the oracle stay more than 1% apart for two updates in a row, the keeper stops recording live rounds, and they void and refund like any missed second. A quiet Phoenix feed never holds a round.
 
 ## Why Solana, and why an ephemeral rollup
 
@@ -47,3 +48,5 @@ The game was prototyped in October–November 2026. That code was never publishe
 3. **Moving money:** players move tokens between their wallet and the rollup with MagicBlock's shuttle transfers, one transaction each way, from an account sheet in the app.
 4. **Proof for judges:** a `/stats` page and API read from chain (rounds, gates, staked, paid, fees, biggest win, players) and `tools/check-live.ts`.
 5. **Keeper and settlement:** `void_missed` lets anyone void a round the keeper failed to record; a health endpoint; house bots refuse to run outside devnet and are marked on the stats page.
+6. **Phoenix price check:** the keeper holds live rounds when Phoenix's SOL-PERP mark and the oracle disagree by more than 1%, and the app shows Phoenix's price with a link to trade SOL-PERP there.
+7. **Automatic payouts:** guest and fast-play players' winnings move to their balance as soon as a round pays, signed in the browser by the player's own key.

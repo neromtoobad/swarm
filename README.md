@@ -15,11 +15,12 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | Open the [live board](https://playswarm.xyz/?intro=0) | The SOL price from the rollup oracle, moving every ~half second, and other players' gates in the open rounds |
 | Press **Connect → Play as guest** (no wallet or install) | A devnet wallet with $100 of test tokens, created and moved onto the rollup in one transaction |
 | Press inside an open round, drag up or down, let go | "Gate placed · NN% chance". The chance is computed by the program, not the browser |
-| Wait for that round to play out (≤ 45 s) | Your gate turns green if the price threaded it; Winnings goes up; tap it to collect |
+| Wait for that round to play out (≤ 45 s) | Your gate turns green if the price threaded it. Guest and fast-play winnings move to your balance on their own ("… collected to your balance"); a wallet without fast play taps Collect |
 | After a win, press **Share this win** | Your card, drawn on the server from that round's `Paid` event: payout, the gate's chance, the recorded SOL price at that second. Its `/w/…` link previews as that card on X |
 | Open the [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) with a devnet wallet | A Solana Action with a **Join SWARM** button: one signature opens your player account and puts 100 test USDC on the rollup, then **Play now** |
 | Open [/stats](https://playswarm.xyz/stats) | Rounds, gates, staked, paid, fees and top winners read from the chain, with explorer links |
-| `curl https://playswarm.xyz/api/health` | `lastRecordAgeMs` under 2000: the keeper is recording a price every second |
+| Look at the header, next to the SOL price | **Phoenix $…**: Phoenix's SOL-PERP mark price, streamed live. Click it to trade SOL-PERP on Phoenix |
+| `curl https://playswarm.xyz/api/health` | `lastRecordAgeMs` under 2000: the keeper is recording a price every second; `phoenix.gapBps`: how far the oracle is from Phoenix's mark (`holding` turns true past 1%) |
 | `npx tsx tools/check-live.ts` | 14 PASS lines (program, delegation, oracle, vault solvency, keeper, one fresh tx per step of a round). Saved runs are in [evidence/](evidence) |
 
 ## Claims
@@ -32,16 +33,18 @@ You draw a **gate** ahead of the live SOL price: a price range at one second of 
 | 5% rake: 2% fee, 3% to the jackpot; a round nobody threads sends its pot (less the fee) to the jackpot; the jackpot drip is capped at 10% of the pot (20% on rushes). With a player's gates capped at 50% in total, playing alone is never +EV: 0.50 × (0.95 + 0.20) < 1 | `crates/swarm-math/src/lib.rs:143-160`, `programs/swarm/src/lib.rs:522-526` | `rounds.rs:820-821`, `npm run test:math` (`playing_alone_never_beats_break_even`) |
 | The keeper triggers each second's record, but the price written is the oracle's: the program reads the feed itself and rejects prices older than 10 s. The keeper only picks the moment within a 2 s window, and a skipped second voids the round with full refunds (see Trust model) | `programs/swarm/src/lib.rs:316-345`, `programs/swarm/src/custody.rs:20-27` | `rounds.rs:778` (every recorded second equals the oracle price) |
 | A second recorded more than 2 s late voids the whole round and refunds every stake in full; anyone can trigger the void | `programs/swarm/src/lib.rs:42`, `:367-375`, `:654-659`, `:464-491` | `rounds.rs:849` `a_missed_second_voids_and_refunds` |
+| The keeper cross-checks the oracle against Phoenix's SOL-PERP mark price (Phoenix's public `marketStatsV2` stream). If they stay more than 1% apart for two updates in a row, it stops recording live rounds, so they void and refund through the rule above. A quiet or stale Phoenix feed (over 5 s) never holds a round | `keeper/src/phoenix.ts:14-18`, `:68-78`, `:92`; `keeper/src/crank.ts:113-119`; `keeper/src/main.ts:73` | `npm run test:keeper`; `phoenix` in `/api/health` |
 | Scoring, payouts and refunds are permissionless cranks | `programs/swarm/src/lib.rs:379`, `:417`, `:903-911` (`Crank`: any signer) | Rollup txs from `tools/check-live.ts` |
 | Pulling a gate out before lock returns 90% | `programs/swarm/src/lib.rs:577-617`, `crates/swarm-math/src/lib.rs:91` | `rounds.rs:757-759` |
 | Fast play: a session key places gates, pulls out and claims with no wallet popup; it spends only through an SPL approval the wallet signed | `programs/swarm/src/lib.rs:498`, `:530-548`; `web/src/main.ts:304-326`; `web/src/net.ts:173-198`, `:201` | `rounds.rs:746`, `:812` |
+| Guest and fast-play players never press Collect: as soon as a round pays, the browser sends `claim` signed by the player's own guest key or session key (never the keeper) | `web/src/main.ts:418-442`, `:480-481` | Play as guest: a win shows "… collected to your balance" and Winnings stays at $0.00 |
 | Moving tokens between your wallet and the rollup is one base-layer transaction each way (MagicBlock shuttle transfers) | `web/src/net.ts:209-214`, `web/src/main.ts:329-363` | Account sheet in the live app |
 | No admin instruction can touch stakes or winnings: the only admin money path moves the fee counter, and the rake is capped at 10%. The admin can replace the keeper, and the program upgrade key is separate (see Trust model) | `programs/swarm/src/lib.rs:284-298`, `:48`, `:638-644` | `rounds.rs:726` (`NotAdmin`) |
 | Volatility comes from the rollup's own SOL feed; the program holds it to 6–250% a year and to a 25% move per update | `keeper/src/vol.ts:40-56`, `crates/swarm-math/src/lib.rs:165-176`, `programs/swarm/src/lib.rs:302-311` | `npm run test:math` |
 | The vault always covers the jackpot, the fees and every unclaimed win | (conservation across all instructions) | `tools/check-live.ts` "Vault covers…" |
 | Devnet join is one transaction; the keeper co-signs only the exact transaction it built, with rate limits | `keeper/src/join.ts:24`, `:72`; `keeper/src/api.ts:32-33` | Play as guest in the live app |
-| Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/main.ts:40`, `web/src/sound.ts:131` | Play a round in the live app |
-| Share cards show only paid wins: each comes from a `Paid` event in a pay transaction the keeper sent and saw confirmed, and the card link carries its facts sealed with an HMAC, so nobody can make a card for a win that didn't happen | `keeper/src/wins.ts:52`, `:87`, `:113`; `keeper/src/crank.ts:128` | Change one character of a `/w/…` link: the page falls back to the plain SWARM card |
+| Every effect and sound answers a real result: thread, miss and "So close" are judged with the price recorded on chain for that second (the program's own `lo <= p <= hi` test), payouts pop from the on-chain record, and ranks (Larva to Swarm Lord) are computed from the player's on-chain record (gates, threads, best streak), so no progress is kept in the browser | `web/src/board.ts:496`, `web/src/main.ts:40`, `web/src/sound.ts:153` | Play a round in the live app |
+| Share cards show only paid wins: each comes from a `Paid` event in a pay transaction the keeper sent and saw confirmed, and the card link carries its facts sealed with an HMAC, so nobody can make a card for a win that didn't happen | `keeper/src/wins.ts:52`, `:87`, `:113`; `keeper/src/crank.ts:146` | Change one character of a `/w/…` link: the page falls back to the plain SWARM card |
 | The Join Blink is a Solana Action (`/actions.json`, `/api/actions/join`): it returns the devnet join transaction signed by the faucet only; the wallet adds its signature and sends it, and can't change what it does without breaking the faucet's signature | `keeper/src/api.ts:210-235`, `:300-317` | [Join Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fplayswarm.xyz%2Fapi%2Factions%2Fjoin&cluster=devnet) |
 | House bots run only on devnet and are marked on the stats page | `keeper/src/bots.ts:56`, `web/src/stats.ts:39`, `:42` | [/stats](https://playswarm.xyz/stats) |
 
@@ -75,7 +78,7 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 | "a real user and problem" | People who play quick price calls. The fast price games we looked at (Euphoria, Duelbits) are house-banked: the operator sets the odds and takes the other side. In SWARM the crowd is the other side, the odds come from a published formula, and the rake is fixed on chain. |
 | "a working end-to-end demo" | Join, place, thread, collect and move tokens out all work on the live devnet app, no install needed. `tools/check-live.ts` proves it against the chain. |
 | "a reason it belongs on Solana" | A round needs a price written on chain every second and gates placed in under a second with no popup. A MagicBlock rollup gives that on ordinary Solana accounts, with the SOL oracle on the rollup and custody in SPL token accounts. |
-| "quality of execution" | Pure maths crate with tests, full-round program tests in MagicSVM, bounded admin powers, void-and-refund instead of trusting the keeper, a health endpoint and a live claim checker. |
+| "quality of execution" | Pure maths crate with tests, full-round program tests in MagicSVM, bounded admin powers, void-and-refund instead of trusting the keeper, a live price cross-check against Phoenix, a health endpoint and a live claim checker. |
 | "Pick one wedge and make it excellent" | One market (SOL/USD), one 20-second round format, one gesture. |
 
 ## The problem
@@ -88,7 +91,7 @@ A 20-second price call is a fun, quick bet. Today it's offered by operators who 
 2. **Place.** Pressing inside an open round and dragging sets the price range and the second; `place_gate` prices it from the oracle and takes the stake into the program vault (`programs/swarm/src/lib.rs:499`, `web/src/board.ts`).
 3. **Record.** Every second the keeper calls `record`, which writes the oracle price into the round (`programs/swarm/src/lib.rs:316`, `keeper/src/crank.ts`). Miss a second by more than 2 s and the round is void.
 4. **Score and pay.** After the last second, `score` marks threaded gates, the pot is split, and `pay` credits each player (`programs/swarm/src/lib.rs:379`, `:417`).
-5. **Collect.** `claim` moves winnings to the player's rollup token account; the account sheet moves them to the wallet in one transaction (`programs/swarm/src/lib.rs:621`, `web/src/net.ts:209`).
+5. **Collect.** `claim` moves winnings to the player's rollup token account, on its own for guest and fast-play players; the account sheet moves them to the wallet in one transaction (`programs/swarm/src/lib.rs:621`, `web/src/main.ts:418`, `web/src/net.ts:209`).
 
 ```
 wallet ──join (1 tx)──▶ base layer ──delegate──▶ MagicBlock rollup (devnet-eu)
@@ -102,6 +105,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 ## Sponsor and partner tech
 
 - **MagicBlock ephemeral rollups** are the core: rounds, ledger and players are delegated with `#[ephemeral]` and `delegate_*` (`programs/swarm/src/lib.rs:95`, `:214-260`); stakes sit in MagicBlock ephemeral SPL custody (`programs/swarm/src/custody.rs`); the price is the rollup's oracle feed; tokens move with the SDK's shuttle `withdrawSpl` / `delegateSpl` (`web/src/net.ts:199-204`); fast play uses MagicBlock session keys (`programs/swarm/src/lib.rs:498`).
+- **Phoenix**: the keeper streams Phoenix's SOL-PERP mark price as a second opinion on the oracle and holds live rounds (they void and refund) when the two disagree by more than 1% (`keeper/src/phoenix.ts`, `keeper/src/crank.ts:113-119`). The app shows Phoenix's price next to the oracle's and links to SOL-PERP on Phoenix for players who want a bigger position than a 20-second round (`web/index.html`, `web/src/main.ts`).
 - **Solana devnet** base layer for accounts, custody and delegation.
 - **Solana Actions and Blinks**: `/actions.json` and `/api/actions/join` serve a Join action with the spec's CORS, `X-Action-Version` and `X-Blockchain-Ids` headers (`keeper/src/api.ts:36-44`, `:300-317`).
 
@@ -112,6 +116,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 - **Keeper key** (`Ddw9JRSB…`): may call `record` and `post_vol` only. It can't choose the price (the program reads the oracle and rejects stale prices) and can only choose the moment within a 2 s window; missing it voids and refunds the round. Volatility posts are held to 6–250% and to 25% of the last posted value per update, however long ago it was posted. Volatility sets the odds of new gates only. The same operator runs the devnet house bots, so in principle the keeper could skip a second to void a round its bots were losing; a void refunds every stake in full, so it can cancel a round but never take a stake. Separate keeper and bot operators, or a permissionless recorder, would close this on mainnet.
 - **Admin key** (`BYVwi3sz…`, one key on devnet): `update_settings` can pause new gates (rounds in play still settle and claims still work), replace the keeper, change stake limits and set the rake up to 10%. A rake change applies to rounds split after it, including rounds already in play. On devnet the admin key is also the test token's mint authority and co-signs faucet joins.
 - **Fast play:** the session key lives in the browser for 12 hours. The program lets it act only for its own wallet, and it can spend stakes only through the SPL approval the wallet signed (`web/src/main.ts:213`).
+- **Phoenix price check:** Phoenix's mark only ever stops the keeper from recording; it never sets a price or a payout. Since the keeper could already skip a second, the check adds no power it didn't have; it makes one reason to skip automatic and logged (`/stats` marks those rounds "void · prices disagreed").
 - **Price freshness:** a gate is priced from the rollup oracle, which the program accepts up to 10 s old. A player with a faster SOL feed could spot a move before the oracle shows it. Mainnet would tighten this limit and lock rounds a little earlier.
 - **Guest wallets** (devnet only) are keypairs stored in the browser's localStorage. Clearing site data loses the test tokens.
 - **House bots** (devnet only) are 4 keeper-run wallets placing gates through the same program and rules.
@@ -123,6 +128,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 npm install
 npx tsx tools/check-live.ts                    # check the live deployment, read only
 npm run test:math && npm run test:program      # maths tests + full rounds in MagicSVM
+npm run test:keeper                            # the Phoenix price check
 npm run keeper                                 # web app + keeper on :8787 (needs the arena's keeper key)
 ```
 
