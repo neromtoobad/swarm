@@ -73,7 +73,6 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 - **Demo video.**
 - The keeper's recent-rounds list on `/stats` is kept in memory and restarts empty after a deploy; the totals come from the chain.
 - **Blinks unfurling inside X.** X shows a Blink inline only once Dialect's registry approves the domain; until then the share link previews as a card and the Blink opens on dial.to.
-- **Sign in with X on the live site** waits on X developer app keys (`X_CLIENT_ID`, `X_CLIENT_SECRET`). Until they're set, the Connect X button stays hidden and the leaderboard shows every player as Guest plus their address.
 - A win card's link to its pay transaction is kept in memory; after a redeploy the card still opens (its facts are in the link) and links to the player account instead.
 
 ## Path to mainnet
@@ -148,7 +147,7 @@ Full rules and numbers: [DESIGN.md](DESIGN.md).
 - **Price freshness:** a gate is priced from the rollup oracle, which the program accepts up to 10 s old. A player with a faster SOL feed could spot a move before the oracle shows it. Mainnet would tighten this limit and lock rounds a little earlier.
 - **Guest wallets** (devnet only) are keypairs stored in the browser's localStorage. Clearing site data loses the test tokens.
 - **House bots** (devnet only) are 4 keeper-run wallets placing gates through the same program and rules.
-- **X names on the leaderboard** are kept by the keeper in a JSON file (`SWARM_DATA_DIR`), not on chain. They are display only: every number next to a name is read from the chain, and a link needs both the wallet's signature and the X account's approval. The keeper operator could still edit that file, so a name is a claim by the player, checked once at link time.
+- **X names on the leaderboard** are kept by the keeper in a JSON file on a Railway volume (`SWARM_DATA_DIR`), not on chain. They are display only: every number next to a name is read from the chain, and a link needs both the wallet's signature and the X account's approval. The keeper operator could still edit that file, so a name is a claim by the player, checked once at link time.
 - **Join Blink** (devnet only): the faucet signs before the player does, so Blink joins share one budget of 20 an hour instead of the per-network limit (Blink clients call through a proxy). A signed join that is never sent costs nothing; spamming the endpoint can only use up that hour's Blink budget.
 
 ## Run it
