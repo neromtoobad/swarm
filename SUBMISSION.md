@@ -30,7 +30,7 @@ _The builder fills this in (Telegram or email). Only judges see it._
 ## Full Description (Markdown)
 
 ```markdown
-**SWARM is a 20-second SOL price game where players bet against each other, not a house.** You press ahead of the live SOL price, inside a round that hasn't started, and drag to draw a **gate**: a price range at one second of that round. When the round plays out, the price either threads your gate at that second or it doesn't. Everyone who threaded splits the pot, and tighter gates take bigger shares.
+**SWARM is a game where you call where SOL's price will be a few seconds from now, and split the pot with everyone who called it too.** You press ahead of the live SOL price, inside a round that hasn't started, and drag to draw a **gate**: a price range at one second of that round. When the round plays out, the price either threads your gate at that second or it doesn't. Everyone who threaded splits the pot, and tighter gates take bigger shares.
 
 **Live on devnet:** https://playswarm.xyz/?intro=0. Press **Connect → Play as guest**: no wallet, no install, $100 of test tokens in one transaction.
 

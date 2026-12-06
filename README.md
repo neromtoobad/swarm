@@ -1,4 +1,4 @@
-# SWARM: a 20-second SOL price game where players bet against each other, not a house
+# SWARM: drag a gate onto the live SOL price chart. If the price passes through it, you split the pot
 
 You draw a **gate** ahead of the live SOL price: a price range at one second of the next 20-second round. If the price passes through your gate at that second, you split the round's pot with everyone else who threaded theirs. Tighter gates take bigger shares. Every price, gate and payout is on a MagicBlock ephemeral rollup on Solana.
 
