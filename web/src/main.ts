@@ -170,13 +170,15 @@ function showConnect() {
   const devnet = cfg.network === "devnet";
   openSheet(
     `<h2>${devnet ? "Play on devnet" : "Connect a wallet"}</h2>
-    ${devnet ? `<p>Test tokens only, nothing real at stake. The guest wallet lives in this browser and needs nothing installed. A few house bots play too, so the board is never empty.</p>` : ""}
+    ${devnet ? `<p>Test tokens only, nothing real at stake. ${cfg.x ? "Continue with X and we make a game wallet in this browser with 100 test USDC, and put your X name on the leaderboard." : "The guest wallet lives in this browser and needs nothing installed."} A few house bots play too, so the board is never empty.</p>` : ""}
     <div class="list">
-      ${devnet ? `<button class="btn" data-guest type="button">Play as guest</button>` : ""}
+      ${devnet && cfg.x ? `<button class="btn x" data-xplay type="button">${X_LOGO}Continue with X</button>` : ""}
+      ${devnet ? `<button class="btn${cfg.x ? " ghost" : ""}" data-guest type="button">Play as guest</button>` : ""}
       ${wallets.map((w, i) => `<button class="btn ghost" data-wallet="${i}" type="button"><img src="${w.icon}" alt="" />${w.name}</button>`).join("")}
       ${wallets.length ? "" : `<p class="note">No browser wallet found. Phantom, Solflare and Backpack all work${devnet ? " (switch them to devnet)" : ""}.</p>`}
     </div>`,
     (root) => {
+      root.querySelector("[data-xplay]")?.addEventListener("click", (e) => playWithX(e.currentTarget as HTMLButtonElement));
       root.querySelector("[data-guest]")?.addEventListener("click", () => {
         rememberGuest();
         void useplayer(guest());
@@ -282,18 +284,28 @@ async function loadX() {
 }
 
 /** The wallet signs that it wants its X shown, then X asks the player to approve. */
-async function linkX(btn: HTMLButtonElement) {
-  if (!player) return;
+async function linkX(btn: HTMLButtonElement, p: Player | null = player) {
+  if (!p) return;
   btn.disabled = true;
   try {
     const ts = Math.floor(Date.now() / 1000);
-    const sig = await player.signMessage(new TextEncoder().encode(linkMessage(player.pubkey.toBase58(), ts)));
-    const { url } = await api.xStart(player.pubkey, ts, Buffer.from(sig).toString("base64"));
+    const sig = await p.signMessage(new TextEncoder().encode(linkMessage(p.pubkey.toBase58(), ts)));
+    const { url } = await api.xStart(p.pubkey, ts, Buffer.from(sig).toString("base64"));
     location.href = url;
   } catch (e) {
     toast(errText(e), "bad");
     btn.disabled = false;
   }
+}
+
+/**
+ * First visit, one click: make the guest wallet in this browser, sign the link
+ * with it and go to X. When X sends the player back, restore() picks up the
+ * guest wallet and join() funds it, so they land in the game with their name on.
+ */
+function playWithX(btn: HTMLButtonElement) {
+  rememberGuest();
+  void linkX(btn, guest());
 }
 
 async function unlinkX(btn: HTMLButtonElement) {
@@ -326,7 +338,7 @@ async function xReturn() {
     await loadX();
     toast(xProfile ? `You're on the leaderboard as @${xProfile.username}` : "X connected");
     sfx.fanfare();
-  } else if (x === "cancelled") toast("X sign-in cancelled", "quiet");
+  } else if (x === "cancelled") toast(player ? "X skipped. You can connect it later from your account" : "X sign-in cancelled", "quiet");
   else if (x === "error") toast(why || "X sign-in didn't work. Try again", "bad");
   else if (ask) (player ? showAccount : showConnect)();
 }
@@ -731,6 +743,14 @@ async function main() {
   $("who").addEventListener("click", () => (player ? showAccount() : showConnect()));
   $("how").addEventListener("click", showHow);
   $<HTMLButtonElement>("playGuest").hidden = !cfg.faucet;
+  if (cfg.x && cfg.faucet) {
+    // X first: one click makes and funds a game wallet and puts the name on the leaderboard
+    $("playX").hidden = false;
+    $("welcome").classList.add("with-x");
+    $("welcomeFine").textContent = "We make you a wallet with $100 test money";
+    $("playGuest").textContent = "Play as guest";
+    $("playX").addEventListener("click", (e) => playWithX(e.currentTarget as HTMLButtonElement));
+  }
   $("playGuest").addEventListener("click", () => {
     rememberGuest();
     void useplayer(guest());

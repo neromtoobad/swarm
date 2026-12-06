@@ -154,6 +154,12 @@ aside { width: 288px; flex: none; display: flex; flex-direction: column; gap: 12
 .welcome p { margin: 0; color: var(--muted); font-size: 13px; }
 .welcome .cta { display: flex; gap: 8px; margin-top: 2px; }
 .welcome .cta .btn { flex: 1; padding: 10px 14px; }
+.welcome .btn.big { width: 100%; padding: 12px 16px; font-size: 15px; background: var(--ink); color: #fff; border-color: var(--ink); }
+.welcome .btn.big:hover { background: #000; }
+.welcome .btn.big .xlogo { width: 16px; height: 16px; }
+.welcome .btn.big[hidden] { display: none; }
+.welcome.with-x .cta .btn { background: var(--card); color: var(--ink); border-color: var(--line); padding: 8px 12px; font-size: 13px; }
+.welcome.with-x .cta .btn:hover { background: var(--bg); }
 .welcome .fine { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--faint); }
 .skip { border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px; }
 .skip:hover { color: var(--ink); }
