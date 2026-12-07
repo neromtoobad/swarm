@@ -16,7 +16,7 @@ A 20-second SOL price game on a MagicBlock rollup: draw a gate ahead of the live
 |---|---|
 | GitHub Repository | https://github.com/neromtoobad/swarm |
 | Demo URL | https://playswarm.xyz/?intro=0 |
-| Pitch Video URL | _to add once the demo video is recorded_ |
+| Pitch Video URL | https://youtu.be/rV1gwRmMWYU |
 | Technical Video URL | _optional; leave empty unless we record one_ |
 
 ## Bounty Tracks

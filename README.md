@@ -2,7 +2,7 @@
 
 You draw a **gate** ahead of the live SOL price: a price range at one second of the next 20-second round. If the price passes through your gate at that second, you split the round's pot with everyone else who threaded theirs. Tighter gates take bigger shares. Every price, gate and payout is on a MagicBlock ephemeral rollup on Solana.
 
-**Live (devnet):** https://playswarm.xyz/?intro=0 · **Leaderboard:** [/leaderboard](https://playswarm.xyz/leaderboard) · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
+**Live (devnet):** https://playswarm.xyz/?intro=0 · **Video (2 min):** https://youtu.be/rV1gwRmMWYU · **Leaderboard:** [/leaderboard](https://playswarm.xyz/leaderboard) · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
 
 **Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 16,000+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://playswarm.xyz/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
 
@@ -70,7 +70,6 @@ Rollup explorers keep a limited history; if a link above has expired, `tools/che
 - **Mainnet.** The program, keeper and app are network-aware (`SWARM_NETWORK=mainnet` refuses bots and the faucet, and `npm run arena` needs `SWARM_CONFIRM_MAINNET=yes`), but no mainnet arena exists. What's left is in [Path to mainnet](#path-to-mainnet).
 - **Multisig admin and upgrade key.** Both are single keys on devnet.
 - **Browser-extension wallets, tested end to end.** Wallet-standard connect (Phantom, Solflare, Backpack) and the fast-play session flow are written; the session flow is tested in the program tests and by script, and the app is tested end to end with the guest wallet, not yet with an installed extension.
-- **Demo video.**
 - The keeper's recent-rounds list on `/stats` is kept in memory and restarts empty after a deploy; the totals come from the chain.
 - **Blinks unfurling inside X.** X shows a Blink inline only once Dialect's registry approves the domain; until then the share link previews as a card and the Blink opens on dial.to.
 - A win card's link to its pay transaction is kept in memory; after a redeploy the card still opens (its facts are in the link) and links to the player account instead.
