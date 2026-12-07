@@ -2,7 +2,7 @@
 
 You draw a **gate** ahead of the live SOL price: a price range at one second of the next 20-second round. If the price passes through your gate at that second, you split the round's pot with everyone else who threaded theirs. Tighter gates take bigger shares. Every price, gate and payout is on a MagicBlock ephemeral rollup on Solana.
 
-**Live (devnet):** https://playswarm.xyz/?intro=0 · **Video (2 min):** https://youtu.be/rV1gwRmMWYU · **Leaderboard:** [/leaderboard](https://playswarm.xyz/leaderboard) · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
+**Live (devnet):** https://playswarm.xyz/?intro=0 · **Pitch video (2 min):** https://youtu.be/rV1gwRmMWYU · **Technical video:** https://youtu.be/ak94OEHDlAU · **Leaderboard:** [/leaderboard](https://playswarm.xyz/leaderboard) · **Stats:** [/stats](https://playswarm.xyz/stats) · **Built at:** Solana Foundation, Perps and Prediction Markets, Dec 1–8 2026
 
 **Proof:** program [`2eyBvSz7…huU`](https://explorer.solana.com/address/2eyBvSz77oo9HNHFuN1wZJBVcXxqxXMVzy9NySau1huU?cluster=devnet) on devnet, 16,000+ rounds played and paid on the rollup (most of the play so far is the 4 labelled house bots; [/stats](https://playswarm.xyz/stats) splits people from bots). `npx tsx tools/check-live.ts` re-checks every claim below against the live chain and prints fresh transaction links.
 
