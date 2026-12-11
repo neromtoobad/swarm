@@ -61,7 +61,19 @@ export class Phoenix {
       setTimeout(() => this.start(), this.retryMs);
       this.retryMs = Math.min(this.retryMs * 2, 30_000);
     };
-    ws.onerror = () => ws.close();
+    // Closing a socket that failed to connect fires "error" again, so close
+    // once only; calling close() on every error recursed until the stack
+    // overflowed and took the keeper down (Dec 11) when Phoenix's feed failed.
+    let closing = false;
+    ws.onerror = () => {
+      if (closing) return;
+      closing = true;
+      try {
+        ws.close();
+      } catch {
+        /* already closed */
+      }
+    };
   }
 
   /** One Phoenix price update (from the stream; tests call it directly). */
